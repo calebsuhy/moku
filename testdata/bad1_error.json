@@ -1,0 +1,1 @@
+{"error":"Must specify rules string, such as \"chinese\" or \"tromp-taylor\", or a JSON object with detailed rules parameters.","field":"rules","id":"bad1"}
