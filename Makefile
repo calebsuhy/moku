@@ -1,0 +1,60 @@
+# --- compiler and flags ---
+CC := gcc
+WARN := -std=c11 -Wall -Wextra -Wpedantic -g
+# write a .d file of header dependencies next to each .o
+DEPFLAGS := -MMD -MP
+SANITIZE := -fsanitize=address -fsanitize=undefined -fno-sanitize-recover=all
+
+# run pkg-config once when make reads this file, not once per compile
+RAYLIB_CFLAGS := $(shell pkg-config --cflags raylib)
+RAYLIB_LIBS := $(shell pkg-config --libs raylib)
+
+CFLAGS := $(WARN) $(DEPFLAGS) $(RAYLIB_CFLAGS)
+LDFLAGS :=
+LDLIBS := $(RAYLIB_LIBS) -lm
+
+# the tests get the sanitizers and skip raylib
+TEST_CFLAGS := $(WARN) $(DEPFLAGS) $(SANITIZE)
+TEST_LDFLAGS := $(SANITIZE)
+TEST_LDLIBS := -lm
+
+# --- files ---
+SRCS := $(wildcard src/*.c)
+OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
+TEST_OBJS := build/test/test_grid.o build/test/grid.o
+DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
+
+# --- targets ---
+.PHONY: all test clean
+
+# first target, so plain make builds the program
+all: moku
+
+moku: $(OBJS)
+	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+build/%.o: src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+test: build/test_grid
+	./build/test_grid
+
+build/test_grid: $(TEST_OBJS)
+	@mkdir -p $(@D)
+	$(CC) $(TEST_LDFLAGS) $^ $(TEST_LDLIBS) -o $@
+
+# sanitized copies of the sources the tests need, kept apart from the program's objects
+build/test/%.o: src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(TEST_CFLAGS) -c $< -o $@
+
+build/test/%.o: tests/%.c
+	@mkdir -p $(@D)
+	$(CC) $(TEST_CFLAGS) -c $< -o $@
+
+clean:
+	rm -rf build moku
+
+# missing on the first build, so the - keeps make from failing
+-include $(DEPS)
