@@ -1,4 +1,5 @@
 #include "grid.h"
+#include <math.h>
 
 moku_grid moku_grid_make(int w, int h, int n, float margin) {
     int side = (w < h) ? w : h;
@@ -49,5 +50,26 @@ char moku_grid_col_letter(int col) {
     }
 
     return 'A' + col + offset;
+}
+
+bool moku_grid_hit(const moku_grid* g, float x, float y, int* col, int* row) {
+    int c = roundf((x - g->x0) / g->cell);
+    int r = roundf((y - g->y0) / g->cell);
+
+    if (c < 0 || c >= g->n || r < 0 || r >= g->n) {
+        return false;
+    }
+    
+    float dx = moku_grid_px(g, c) - x;
+    float dy = moku_grid_py(g, r) - y;
+    float reach = 0.45f * g->cell; // hit radius in pixels
+    if (dx * dx + dy * dy > reach * reach) {
+        return false;
+    }
+
+    *col = c;
+    *row = r;
+
+    return true;
 }
 

@@ -5,15 +5,42 @@
 
 // drawing constants
 static const char* font_file = "assets/fonts/DejaVuSans.ttf"; // relative to the moku executable
-static const int font_base = 64;        // pixel height the glyphs are rasterized at; drawn sizes scale from it
-static const float star_frac = 0.1f;    // star point radius as a fraction of the line spacing
-static const float label_frac = 0.02f;  // label font size as a fraction of the grid's span
+static const int font_base = 64;         // pixel height the glyphs are rasterized at; drawn sizes scale from it
+static const float star_frac = 0.1f;     // star point radius as a fraction of the line spacing
+static const float label_frac = 0.02f;   // label font size as a fraction of the grid's span
 static const float label_out_frac = 2.0f / 3.0f; // label centers sit this far across the pad, from the outer line toward the wood's edge
-static const float label_min = 10.0f;   // smallest label that stays reasonable
-static const float pad_frac = 3.0f;     // board pad as a multiple of the label size
+static const float label_min = 10.0f;    // smallest label that stays reasonable
+static const float pad_frac = 3.0f;      // board pad as a multiple of the label size
+static const float stone_frac = 0.48f;   // stone radius relative to cell size
+static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
+static const float status_min = 16.0f;   // smallest status font size, in pixels
 
 // state
 static Font label_font; // set by moku_render_init
+                    
+static void draw_stone(Vector2 center, float radius, int color, float alpha) {
+    if (color != MOKU_BLACK && color != MOKU_WHITE) {
+        return;
+    }
+
+    float offset = radius * 0.08f;
+    Vector2 shadow = { center.x + offset, center.y + offset };
+    DrawCircleV(shadow, radius, Fade(BLACK, 0.3f * alpha));
+
+    if (color == MOKU_BLACK) {
+        DrawCircleV(center, radius, Fade(BLACK, alpha));
+    }
+    else if (color == MOKU_WHITE) {
+        DrawCircleV(center, radius, Fade(BLACK, alpha));
+        DrawCircleV(center, radius - 1.5f, Fade(WHITE, alpha));
+    }
+}
+
+// status font size for the current window
+static float status_size(void) {
+    float side = fminf((float)GetScreenWidth(), (float)GetScreenHeight());
+    return fmaxf(side * status_frac, status_min);
+}
 
 void moku_render_init(void) {
     const char* path = TextFormat("%s%s", GetApplicationDirectory(), font_file);
@@ -86,4 +113,54 @@ void moku_render_board(const moku_grid* g) {
         Vector2 number_pos = { left_label_x - number_dim.x / 2.0f, moku_grid_py(g, i) - number_dim.y / 2.0f };
         DrawTextEx(label_font, number, number_pos, label_size, 0.0f, BLACK);
     }
+}
+
+void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point) {
+    if (g->n != b->n) {
+        return;
+    }
+
+    float radius = g->cell * stone_frac;
+    for (int row = 0; row < g->n; row++) {
+        float y = moku_grid_py(g, row);
+        for (int col = 0; col < g->n; col++) {
+            float x = moku_grid_px(g, col);
+            int p = moku_board_point(b, col, row);
+            int color = b->cells[p];
+            Vector2 center = { x, y };
+            draw_stone(center, radius, color, 1.0f);
+            if (p == last_point) {
+                Color ring = (color == MOKU_BLACK) ? WHITE : BLACK;
+                DrawRing(center, radius * 0.38f, radius * 0.5f, 0.0f, 360.0f, 36, ring);
+            }
+        }   
+    }
+}
+
+void moku_render_ghost(const moku_grid* g, int col, int row, int color) {
+    float x = moku_grid_px(g, col);
+    float y = moku_grid_py(g, row);
+    Vector2 center = { x, y };
+    float radius = g->cell * stone_frac;
+    draw_stone(center, radius, color, 0.4f);
+}
+
+
+float moku_render_status_height(void) {
+    return status_size() * 2.0f; // the text plus half its height above and below
+}
+
+void moku_render_status(const moku_board* b, bool over) {
+    float size = status_size();
+    Vector2 pos = { size * 0.6f, size * 0.5f }; // inset from the top-left corner
+
+    const char* turn = "White to move";
+    if (over) {
+        turn = "Game over";
+    }
+    else if (b->to_move == MOKU_BLACK) {
+        turn = "Black to move";
+    }
+    const char* text = TextFormat("%s    Captures: Black %d, White %d", turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE]);
+    DrawTextEx(label_font, text, pos, size, 0.0f, RAYWHITE);
 }

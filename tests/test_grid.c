@@ -84,6 +84,32 @@ static int test_col_letters(void) {
     mu_end();
 }
 
+// --- hit testing ---
+static int test_hit(void) {
+    mu_start();
+    moku_grid g = moku_grid_make(800, 800, 19, 40.0f); // cell 40, first intersection at (40, 40)
+    int col = -7, row = -7;
+    mu_check(moku_grid_hit(&g, 40.0f, 40.0f, &col, &row) && col == 0 && row == 0); // on the intersection
+    mu_check(moku_grid_hit(&g, 161.0f, 239.0f, &col, &row) && col == 3 && row == 5); // near (160, 240)
+    mu_check(moku_grid_hit(&g, 57.6f, 40.0f, &col, &row) && col == 0 && row == 0); // 0.44 cells away
+    mu_check(moku_grid_hit(&g, 52.0f, 52.0f, &col, &row) && col == 0 && row == 0); // 0.42 cells, diagonally
+    mu_check(moku_grid_hit(&g, 775.0f, 40.0f, &col, &row) && col == 18 && row == 0); // last column
+
+    col = row = -7;
+    mu_check(!moku_grid_hit(&g, 58.4f, 40.0f, &col, &row)); // 0.46 cells away
+    mu_check(!moku_grid_hit(&g, 54.0f, 54.0f, &col, &row)); // 0.49 cells diagonally, though each axis is only 0.35
+    mu_check(!moku_grid_hit(&g, 60.0f, 60.0f, &col, &row)); // halfway between four points
+    mu_check(!moku_grid_hit(&g, 10.0f, 10.0f, &col, &row)); // nearest point would be column -1
+    mu_check(!moku_grid_hit(&g, 800.0f, 40.0f, &col, &row)); // nearest point would be column 19
+    mu_check(col == -7 && row == -7); // a miss leaves the outputs alone
+
+    moku_grid wide = moku_grid_make(1200, 800, 19, 40.0f); // first intersection at (240, 40), so x0 and y0 differ
+    mu_check(moku_grid_hit(&wide, 241.0f, 41.0f, &col, &row) && col == 0 && row == 0);
+    mu_check(moku_grid_hit(&wide, 360.0f, 200.0f, &col, &row) && col == 3 && row == 4);
+    mu_end();
+}
+
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_square_window);
@@ -92,5 +118,6 @@ int main(void) {
     failed += mu_run(test_square_and_centered);
     failed += mu_run(test_star_lines);
     failed += mu_run(test_col_letters);
+    failed += mu_run(test_hit);
     return failed != 0;
 }

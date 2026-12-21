@@ -2,6 +2,8 @@
 #ifndef MOKU_GRID_H
 #define MOKU_GRID_H
 
+#include <stdbool.h>
+
 // where an n x n grid of lines sits inside a window, in pixels
 typedef struct moku_grid {
     int n;        // lines per side
@@ -21,5 +23,9 @@ int moku_grid_star_lines(int n, int* out);
 
 // column letter for a column counted from 0 on the left (I is skipped); returns '\0' when col is not between 0 and 24
 char moku_grid_col_letter(int col);
+
+// the point nearest pixel (x, y): sets *col and *row and returns true when that point is on the board and
+// (x, y) is within 0.45 cells of it; otherwise returns false and leaves *col and *row unchanged
+bool moku_grid_hit(const moku_grid* g, float x, float y, int* col, int* row);
 
 #endif

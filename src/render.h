@@ -2,6 +2,9 @@
 #ifndef MOKU_RENDER_H
 #define MOKU_RENDER_H
 
+#include <stdbool.h>
+
+#include "board.h"
 #include "grid.h"
 
 // loads the label font; call once after InitWindow
@@ -12,5 +15,17 @@ void moku_render_shutdown(void);
 
 // draws the board, grid lines, star points and coordinate labels for g
 void moku_render_board(const moku_grid* g);
+
+// draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT; g and b must have the same n
+void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point);
+
+// draws a see-through stone of color at (col, row), previewing a move
+void moku_render_ghost(const moku_grid* g, int col, int row, int color);
+
+// height in pixels of the strip the status needs at the top of the window
+float moku_render_status_height(void);
+
+// draws whose turn it is (or "Game over" when over is true) and both capture counts on one line at the top of the window
+void moku_render_status(const moku_board* b, bool over);
 
 #endif
