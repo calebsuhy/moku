@@ -4,6 +4,12 @@
 #include <math.h>
 
 int main(void) {
+    unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
+// retina screens need the high-dpi flag
+#ifdef __APPLE__
+    flags |= FLAG_WINDOW_HIGHDPI;
+#endif
+    SetConfigFlags(flags);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(900, 900, "moku");
     SetTargetFPS(60);
