@@ -21,7 +21,8 @@ TEST_LDLIBS := -lm
 # --- files ---
 SRCS := $(wildcard src/*.c)
 OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
-TEST_OBJS := build/test/test_grid.o build/test/grid.o
+TESTS := build/test_grid build/test_board
+TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
 # --- targets ---
@@ -37,10 +38,12 @@ build/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-test: build/test_grid
-	./build/test_grid
+# runs every test program; stops at the first one that fails
+test: $(TESTS)
+	for t in $(TESTS); do ./$$t || exit 1; done
 
-build/test_grid: $(TEST_OBJS)
+# each test program is its test file plus the module it tests
+$(TESTS): build/test_%: build/test/test_%.o build/test/%.o
 	@mkdir -p $(@D)
 	$(CC) $(TEST_LDFLAGS) $^ $(TEST_LDLIBS) -o $@
 
