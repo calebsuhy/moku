@@ -10,6 +10,14 @@ static bool key_step(int key) {
 }
 
 int main(void) {
+    int sizes[3] = { 19, 9, 13 };
+    int size_i = 0;
+
+    moku_tree t;
+    if (!moku_tree_init(&t, sizes[size_i])) {
+        return 1; // nothing else is open yet
+    }
+
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
 // retina screens need the high-dpi flag
 #ifdef __APPLE__
@@ -19,14 +27,6 @@ int main(void) {
     InitWindow(900, 900, "moku");
     SetTargetFPS(60);
     moku_render_init();
-
-    int sizes[3] = { 19, 9, 13 };
-    int size_i = 0;
-
-    moku_tree t;
-    if (!moku_tree_init(&t, sizes[size_i])) {
-        return 1;
-    }
 
     while (!WindowShouldClose()) {
         // board size input
