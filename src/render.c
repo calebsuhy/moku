@@ -14,6 +14,8 @@ static const float pad_frac = 3.0f;      // board pad as a multiple of the label
 static const float stone_frac = 0.48f;   // stone radius relative to cell size
 static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
 static const float status_min = 16.0f;   // smallest status font size, in pixels
+static const float var_frac = 0.36f;   // smallest status font size, in pixels
+static const Color wood = { 198, 152, 92, 255 }; // board background
 
 // state
 static Font label_font; // set by moku_render_init
@@ -67,8 +69,7 @@ void moku_render_board(const moku_grid* g) {
     float w = g->cell * (g->n - 1) + 2 * pad;
     float h = g->cell * (g->n - 1) + 2 * pad;
     Vector2 board_size = { w, h };
-    Color bg = { 198, 152, 92, 255 };
-    DrawRectangleV(board_pos, board_size, bg);
+    DrawRectangleV(board_pos, board_size, wood);
 
     // lines
     float line_length = (g->n - 1) * g->cell;
@@ -150,7 +151,7 @@ float moku_render_status_height(void) {
     return status_size() * 2.0f; // the text plus half its height above and below
 }
 
-void moku_render_status(const moku_board* b, bool over) {
+void moku_render_status(const moku_board* b, int move, bool over) {
     float size = status_size();
     Vector2 pos = { size * 0.6f, size * 0.5f }; // inset from the top-left corner
 
@@ -161,6 +162,32 @@ void moku_render_status(const moku_board* b, bool over) {
     else if (b->to_move == MOKU_BLACK) {
         turn = "Black to move";
     }
-    const char* text = TextFormat("%s    Captures: Black %d, White %d", turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE]);
+    const char* text = TextFormat("Move %d -- %s -- Captures: Black %d, White %d", move, turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE]);
     DrawTextEx(label_font, text, pos, size, 0.0f, RAYWHITE);
+}
+
+void moku_render_variations(const moku_grid* g, const moku_node* node) {
+    float radius = g->cell * var_frac;
+    float size = 0.6f * g->cell;
+    char letter = 'A';
+    for (moku_node* child = node->first_child; child != NULL; child = child->next_sibling) {
+        if (letter > 'Z') {
+            break;
+        }
+        
+        if (child->point != MOKU_NO_POINT) {
+            int col = child->point % child->board.stride - 1;
+            int row = child->point / child->board.stride - 1;
+            float x = moku_grid_px(g, col);
+            float y = moku_grid_py(g, row);
+            Vector2 pos = { x, y };
+            char label[2] = { letter, '\0' };
+            Vector2 dim = MeasureTextEx(label_font, label, size, 0.0f);
+            Vector2 text_pos = { x - dim.x / 2.0f, y - dim.y / 2.0f };
+            DrawCircleV(pos, radius, wood);
+            DrawTextEx(label_font, label, text_pos, size, 0.0f, BLACK);
+        }
+
+        letter++;
+    }
 }

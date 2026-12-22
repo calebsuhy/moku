@@ -6,6 +6,7 @@
 
 #include "board.h"
 #include "grid.h"
+#include "tree.h"
 
 // loads the label font; call once after InitWindow
 void moku_render_init(void);
@@ -25,7 +26,11 @@ void moku_render_ghost(const moku_grid* g, int col, int row, int color);
 // height in pixels of the strip the status needs at the top of the window
 float moku_render_status_height(void);
 
-// draws whose turn it is (or "Game over" when over is true) and both capture counts on one line at the top of the window
-void moku_render_status(const moku_board* b, bool over);
+// draws the move number, whose turn it is (or "Game over" when over is true) and both capture counts on one line at
+// the top of the window
+void moku_render_status(const moku_board* b, int move, bool over);
+
+// draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn
+void moku_render_variations(const moku_grid* g, const moku_node* node);
 
 #endif
