@@ -11,6 +11,7 @@ typedef struct moku_node moku_node;
 typedef struct moku_prop moku_prop;
 typedef struct moku_value moku_value;
 typedef struct moku_analysis moku_analysis; // defined in analysis.h
+typedef struct moku_change moku_change;     // defined in tree.c
 
 // one bracketed value of a property
 struct moku_value {
@@ -45,6 +46,13 @@ typedef struct moku_tree {
     moku_node* cursor; // the current node; never NULL after moku_tree_init succeeds
     int n_nodes;
     bool changed;      // set when a move or a property changes, and cleared by whoever saves the tree
+    int version;       // goes up when nodes are added, removed, or moved, or a position changes
+
+    // what can be undone, from the first change to the last, and after n_done what can be done again
+    moku_change* changes;
+    int n_changes;
+    int n_done;
+    int max_changes;
 } moku_tree;
 
 // new tree holding only an empty n x n board, with the cursor on it; t must be uninitialized, or freed with
@@ -77,8 +85,37 @@ void moku_tree_start(moku_tree* t);
 // moves the cursor to the end of its line, following first children
 void moku_tree_end(moku_tree* t);
 
-// adds a last child under the cursor and moves the cursor to it, without checking any rules; color is MOKU_EMPTY and
-// point is MOKU_NO_POINT for a node without a move; returns false and changes nothing when out of memory
+// a property to change, for moku_tree_change; no values removes it
+typedef struct moku_new_prop {
+    const char* id; // must stay valid as long as the tree does
+    moku_value* values;
+} moku_new_prop;
+
+// each of these changes the tree in a way that moku_tree_undo takes back, as moku_tree_play and moku_tree_pass do, and
+// returns false and changes nothing when there is nothing to do or no memory
+
+// changes the cursor's position to after, unless that is NULL, and n of its properties, at most 8; with add, it does so
+// in a new node after the cursor and moves there
+bool moku_tree_change(moku_tree* t, bool add, const moku_board* after, const moku_new_prop* props, int n);
+
+// removes the cursor and everything after it, and moves the cursor to its parent; the root can't be removed
+bool moku_tree_delete(moku_tree* t);
+
+// moves the variation the cursor is in one place earlier when step is -1, or later when it is 1
+bool moku_tree_reorder(moku_tree* t, int step);
+
+// makes the line to the cursor the main line
+bool moku_tree_promote(moku_tree* t);
+
+// takes back the last change, or makes it again, and moves the cursor to where it was; false when there is none
+bool moku_tree_undo(moku_tree* t);
+bool moku_tree_redo(moku_tree* t);
+
+// drops what katago thinks of every position, for when the rules or komi change
+void moku_tree_forget_analysis(moku_tree* t);
+
+// adds a last child under the cursor and moves the cursor to it, without checking any rules, and without a way to
+// undo it; color is MOKU_EMPTY and point is MOKU_NO_POINT for a node without a move; returns false and changes nothing when out of memory
 bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* after);
 
 // the property of node with this id, or NULL

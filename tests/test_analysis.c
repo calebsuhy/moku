@@ -352,22 +352,29 @@ static int test_interrupted(void) {
     mu_check(sent(&e, "\"terminateId\":\"2\""));
     a.on = true;
 
-    // katago stops and comes back
-    moku_analyst_update(&a, &e, &t, 3.3);
+    // the position on screen is changed in place
+    moku_analyst_update(&a, &e, &t, 3.25);
     mu_check(sent(&e, "\"id\":\"3\""));
+    moku_analyst_update(&a, &e, &t, 3.26);
+    mu_check(sent(&e, ""));
+    moku_tree_change(&t, false, &t.root->board, NULL, 0);
+    moku_analyst_update(&a, &e, &t, 3.27);
+    mu_check(sent(&e, "\"terminateId\":\"3\"") && a.id == 4);
+
+    // katago stops and comes back
     e.state = MOKU_ENGINE_STOPPED;
     moku_analyst_update(&a, &e, &t, 3.4);
     mu_check(a.node == NULL && sent(&e, ""));
     e.state = MOKU_ENGINE_READY;
     moku_analyst_update(&a, &e, &t, 3.5);
-    mu_check(sent(&e, "\"id\":\"4\""));
+    mu_check(sent(&e, "\"id\":\"5\""));
 
     // another game is opened while an answer is on its way
     moku_analyst_drop(&a, &e);
-    mu_check(sent(&e, "\"terminateId\":\"4\""));
+    mu_check(sent(&e, "\"terminateId\":\"5\""));
     moku_tree_free(&t);
     t = parsed("(;SZ[3];B[aa])");
-    say(&e, "{\"id\":\"4\",\"error\":\"too late\"}");
+    say(&e, "{\"id\":\"5\",\"error\":\"too late\"}");
     moku_analyst_update(&a, &e, &t, 4.0);
     mu_check(!a.refused && t.cursor->analysis == NULL);
 

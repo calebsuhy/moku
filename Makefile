@@ -27,7 +27,7 @@ LDLIBS += -framework Cocoa -framework UniformTypeIdentifiers
 else
 OBJS += build/dialog_linux.o
 endif
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis build/test_layout build/test_edit build/test_settings build/test_files
+TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis build/test_layout build/test_edit build/test_settings build/test_files build/test_setup
 TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
@@ -80,6 +80,9 @@ build/test_layout: build/test/sgf.o build/test/tree.o build/test/board.o build/t
 # new games are trees, and files are games
 build/test_settings: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o build/test/cJSON.o
 build/test_files: build/test/settings.o build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o build/test/cJSON.o
+
+# edited positions have to survive being saved
+build/test_setup: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o
 
 # sanitized copies of the sources the tests need, kept apart from the program's objects
 build/test/%.o: src/%.c

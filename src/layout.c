@@ -45,6 +45,7 @@ bool moku_layout_make(moku_layout* l, const moku_tree* t) {
         l->bottom[i] = -1;
     }
     place(l, t->root, 0, -1);
+    l->version = t->version;
 
     return true;
 }

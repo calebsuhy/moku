@@ -294,7 +294,7 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
         return;
     }
     bool more = !a->running && !a->refused && a->visits > a->asked; // the limit went up after it finished
-    if (a->node != NULL && (!a->on || a->node != t->cursor || more)) {
+    if (a->node != NULL && (!a->on || a->node != t->cursor || a->version != t->version || more)) {
         moku_analyst_drop(a, e);
     }
     if (a->seen != t->cursor) {
@@ -311,6 +311,7 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
     if (question != NULL && moku_engine_send(e, question)) {
         a->id++;
         a->asked = a->visits;
+        a->version = t->version;
         a->node = t->cursor;
         a->running = true;
         a->refused = false;

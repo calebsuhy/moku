@@ -21,6 +21,7 @@ typedef struct moku_layout {
     moku_chain* chains;
     int* bottom;       // lowest row used so far in each column
     int n_nodes;
+    int version;       // of the tree when it was laid out
     int n_chains;
     int n_cols;
     int n_rows;

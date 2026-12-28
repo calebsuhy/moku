@@ -145,7 +145,6 @@ static bool place(reader* r, moku_board* b, const moku_prop* prop, int color) {
 
 // applies the setup properties of node to its board
 static bool apply_setup(reader* r, moku_node* node) {
-    // some files repeat AB once per stone, so check every property
     for (const moku_prop* prop = node->props; prop != NULL; prop = prop->next) {
         bool ok = true;
         if (strcmp(prop->id, "AB") == 0) ok = place(r, &node->board, prop, MOKU_BLACK);
@@ -228,6 +227,7 @@ static bool read_node(reader* r) {
 
     moku_node* node = t->cursor;
     const moku_prop* move = NULL;
+    moku_prop* same;
     moku_prop** link = &node->props;
     skip_space(r);
     while (isupper((unsigned char)*r->p)) {
@@ -241,6 +241,14 @@ static bool read_node(reader* r) {
                 return fail(r, "a node has two moves");
             }
             move = prop;
+        }
+        else if ((same = moku_tree_prop(node, prop->id)) != NULL) {
+            // some files repeat a property instead of giving it more values
+            moku_value* last = same->values;
+            while (last->next != NULL) {
+                last = last->next;
+            }
+            last->next = prop->values;
         }
         else {
             *link = prop;

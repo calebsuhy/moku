@@ -42,6 +42,7 @@ typedef struct moku_analyst {
     bool refused;          // whether it said it can't
     int id;                // of the last question
     int asked;             // visits it asked for
+    int version;           // of the tree when it was asked
     const moku_node* seen; // the position on screen
     double since;          // when it got there, in seconds
 } moku_analyst;
