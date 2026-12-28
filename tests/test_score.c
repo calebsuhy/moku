@@ -132,7 +132,9 @@ static int test_katago(void) {
     set_owner(t.root, &a, (float[]){ -0.9f, -0.9f, -0.9f, -0.9f, -0.9f });
     mu_check(counts(&s, &t, "B+1")); // and then katago leaves it alone
     moku_score_switch(&s, moku_board_point(&t.root->board, 0, 0));
-    mu_check(counts(&s, &t, "0")); // one point, since the dead stone is between it and the others
+    mu_check(counts(&s, &t, "W+4")); // the whole area goes, but the stone in it is still a capture
+    moku_score_switch(&s, moku_board_point(&t.root->board, 4, 0));
+    mu_check(counts(&s, &t, "B+1")); // and comes back from its other end
 
     moku_score_start(&s, &t);
     set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.9f });

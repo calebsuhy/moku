@@ -335,7 +335,7 @@ void moku_render_score(const moku_grid* g, const moku_score* s) {
     moku_board live = moku_score_live(s);
     moku_render_stones(g, &live, MOKU_NO_POINT);
     for (int p = 0; p < b->stride * b->stride; p++) {
-        if (s->off[p]) moku_render_ghost(g, p, b->cells[p]);
+        if (s->dead[p]) moku_render_ghost(g, p, b->cells[p]);
         if (s->owner[p] != MOKU_EMPTY) draw_square(g, p, g->cell * 0.3f, (s->owner[p] == MOKU_BLACK) ? BLACK : WHITE);
     }
 }

@@ -13,7 +13,8 @@ typedef struct moku_score {
     const moku_node* node;       // the position, or NULL when nothing is being counted
     int version;                 // of the tree when it started
     bool chosen;                 // whether the player has corrected it, so katago no longer changes it
-    bool off[MOKU_BOARD_CELLS];  // dead stones, and empty points that are nobody's
+    bool dead[MOKU_BOARD_CELLS];   // stones that are
+    bool nobody[MOKU_BOARD_CELLS]; // points that don't count, whoever is around them
     int likely[MOKU_BOARD_CELLS]; // who katago would give each point to, or MOKU_EMPTY without katago
 
     // the count, indexed by MOKU_BLACK and MOKU_WHITE
@@ -35,7 +36,7 @@ void moku_score_update(moku_score* s, const moku_tree* t);
 // the position with the dead stones taken away
 moku_board moku_score_live(const moku_score* s);
 
-// switches the group at p between dead and alive, or the empty points around p between someone's and nobody's
+// switches the group at p between dead and alive, or the area around p, dead stones and all, between someone's and nobody's
 void moku_score_switch(moku_score* s, int p);
 
 // the result as game files have it, such as B+3.5, or 0 for a draw; good until the next call

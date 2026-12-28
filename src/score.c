@@ -14,7 +14,7 @@ static void guess(moku_score* s, const moku_analysis* a) {
     const moku_board* b = &s->node->board;
     for (int p = 0; p < b->stride * b->stride; p++) {
         s->likely[p] = (a->owner[p] > 0.0f) ? MOKU_BLACK : MOKU_WHITE;
-        s->off[p] = b->cells[p] == MOKU_EMPTY && fabsf(a->owner[p]) < 0.5f;
+        s->nobody[p] = b->cells[p] == MOKU_EMPTY && fabsf(a->owner[p]) < 0.5f;
         if (b->cells[p] != MOKU_BLACK && b->cells[p] != MOKU_WHITE) {
             continue;
         }
@@ -24,14 +24,14 @@ static void guess(moku_score* s, const moku_analysis* a) {
         moku_board_group(b, p, stones, &n);
         float owner = 0.0f;
         for (int i = 0; i < n; i++) owner += a->owner[stones[i]];
-        s->off[p] = ((b->cells[p] == MOKU_BLACK) ? -owner : owner) > 0.5f * (float)n;
+        s->dead[p] = ((b->cells[p] == MOKU_BLACK) ? -owner : owner) > 0.5f * (float)n;
     }
 }
 
 moku_board moku_score_live(const moku_score* s) {
     moku_board live = s->node->board;
     for (int p = 0; p < live.stride * live.stride; p++) {
-        if (s->off[p]) live.cells[p] = MOKU_EMPTY;
+        if (s->dead[p]) live.cells[p] = MOKU_EMPTY;
     }
 
     return live;
@@ -58,7 +58,7 @@ static void find_owners(moku_score* s) {
         for (int i = 0; i < n; i++) {
             int q = cells[i];
             seen[q] = true;
-            if (b->cells[q] == MOKU_EMPTY && s->off[q]) continue;
+            if (s->nobody[q]) continue;
             if (around[MOKU_BLACK] && around[MOKU_WHITE]) s->owner[q] = s->likely[q];
             else if (around[MOKU_BLACK]) s->owner[q] = MOKU_BLACK;
             else if (around[MOKU_WHITE]) s->owner[q] = MOKU_WHITE;
@@ -93,7 +93,7 @@ void moku_score_update(moku_score* s, const moku_tree* t) {
         int color = b->cells[p];
         s->territory[s->owner[p]]++;
         if (color != MOKU_BLACK && color != MOKU_WHITE) continue;
-        if (s->off[p]) s->captures[moku_board_opponent(color)]++;
+        if (s->dead[p]) s->captures[moku_board_opponent(color)]++;
         else s->stones[color]++;
     }
 
@@ -106,24 +106,30 @@ void moku_score_update(moku_score* s, const moku_tree* t) {
 }
 
 void moku_score_switch(moku_score* s, int p) {
+    const moku_board* b = &s->node->board;
+    moku_board area = moku_score_live(s);
     int cells[MOKU_BOARD_CELLS];
     int n;
-    if (s->off[p] && s->node->board.cells[p] != MOKU_EMPTY) {
-        // katago was wrong about this group, so what it said about the area around it doesn't hold either
-        moku_board live = moku_score_live(s);
-        moku_board_group(&live, p, cells, &n);
-        for (int i = 0; i < n; i++) s->likely[cells[i]] = MOKU_EMPTY;
+    s->chosen = true;
+    if (b->cells[p] != MOKU_EMPTY) {
+        if (s->dead[p]) {
+            // katago was wrong about this group, so what it said about the area around it doesn't hold either
+            moku_board_group(&area, p, cells, &n);
+            for (int i = 0; i < n; i++) s->likely[cells[i]] = MOKU_EMPTY;
+        }
+        moku_board_group(b, p, cells, &n);
+        bool dead = !s->dead[p];
+        for (int i = 0; i < n; i++) s->dead[cells[i]] = dead;
+        return;
     }
 
-    // empty points go together when they are next to each other and look the same
-    moku_board b = s->node->board;
-    for (int q = 0; q < b.stride * b.stride; q++) {
-        if (b.cells[q] == MOKU_EMPTY) b.cells[q] = (uint8_t)(MOKU_BORDER + 1 + s->owner[q]);
+    // points go together when they are connected and look the same
+    for (int q = 0; q < b->stride * b->stride; q++) {
+        if (area.cells[q] == MOKU_EMPTY) area.cells[q] = (uint8_t)(MOKU_BORDER + 1 + s->owner[q]);
     }
-    moku_board_group(&b, p, cells, &n);
-    bool off = !s->off[p];
-    for (int i = 0; i < n; i++) s->off[cells[i]] = off;
-    s->chosen = true;
+    moku_board_group(&area, p, cells, &n);
+    bool nobody = !s->nobody[p];
+    for (int i = 0; i < n; i++) s->nobody[cells[i]] = nobody;
 }
 
 const char* moku_score_result(const moku_score* s) {
