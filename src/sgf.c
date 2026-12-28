@@ -113,11 +113,8 @@ static moku_prop* read_prop(reader* r) {
 // the cell for two sgf letters, or MOKU_NO_POINT when they are off the board
 static int read_point(const moku_board* b, const char* text) {
     int col = text[0] - 'a';
-    if (col < 0 || col >= b->n) {
-        return MOKU_NO_POINT;
-    }
     int row = text[1] - 'a';
-    if (row < 0 || row >= b->n) {
+    if (col < 0 || col >= b->n || row < 0 || row >= b->n) {
         return MOKU_NO_POINT;
     }
 
@@ -129,15 +126,11 @@ static bool place(reader* r, moku_board* b, const moku_prop* prop, int color) {
     for (const moku_value* value = prop->values; value != NULL; value = value->next) {
         const char* text = value->text;
         size_t length = strlen(text);
-        const char* last = text;
-        if (length == 5 && text[2] == ':') {
-            last = text + 3;
-        }
-        else if (length != 2) {
-            return fail(r, "a setup stone is not on the board");
-        }
-        if (read_point(b, text) == MOKU_NO_POINT || read_point(b, last) == MOKU_NO_POINT) {
-            return fail(r, "a setup stone is not on the board");
+        bool rectangle = length == 5 && text[2] == ':';
+        const char* last = rectangle ? text + 3 : text;
+        if ((length != 2 && !rectangle) || read_point(b, text) == MOKU_NO_POINT || read_point(b, last) == MOKU_NO_POINT
+            || last[0] < text[0] || last[1] < text[1]) {
+            return fail(r, "a setup point is not valid");
         }
         for (int row = text[1] - 'a'; row <= last[1] - 'a'; row++) {
             for (int col = text[0] - 'a'; col <= last[0] - 'a'; col++) {
@@ -188,7 +181,7 @@ static bool set_up_root(reader* r, moku_node* root) {
     moku_board_init(&root->board, n);
 
     const moku_prop* handicap = moku_tree_prop(root, "HA");
-    if (handicap != NULL && atoi(handicap->values->text) >= 2) {
+    if (handicap != NULL && strtol(handicap->values->text, NULL, 10) >= 2) {
         root->board.to_move = MOKU_WHITE;
     }
 
@@ -241,7 +234,7 @@ static bool read_node(reader* r) {
             return false;
         }
         if (strcmp(prop->id, "B") == 0 || strcmp(prop->id, "W") == 0) {
-            if (move != NULL) {
+            if (move != NULL || prop->values->next != NULL) {
                 r->line = line;
                 return fail(r, "a node has two moves");
             }

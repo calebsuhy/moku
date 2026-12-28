@@ -1,8 +1,11 @@
 // sgf tests
+#define _XOPEN_SOURCE 700 // for setrlimit
 #include "../src/sgf.h"
 #include "miniunit.h"
 
+#include <signal.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 
 #define SAMPLE "testdata/sample.sgf"
 
@@ -185,6 +188,20 @@ static int test_setup(void) {
     mu_check(t.root->first_child->board.to_move == MOKU_WHITE);
     mu_check(t.root->first_child->first_child->board.to_move == MOKU_BLACK);
     moku_tree_free(&t);
+
+    const struct {
+        const char* text;
+        int to_move;
+    } turns[] = {
+        { "(;HA[1])", MOKU_BLACK },
+        { "(;HA[2]PL[B])", MOKU_BLACK },
+        { "(;PL[w])", MOKU_WHITE },
+        { "(;HA[99999999999999999999])", MOKU_WHITE },
+    };
+    for (size_t i = 0; i < sizeof(turns) / sizeof(turns[0]); i++) {
+        mu_check(parse(&t, turns[i].text) && t.root->board.to_move == turns[i].to_move);
+        moku_tree_free(&t);
+    }
     mu_end();
 }
 
@@ -250,10 +267,17 @@ static int test_errors(void) {
         { "(;SZ[9]\n;B[a])", 2 },               // half a point
         { "(;SZ[9]\n;B[aaa])", 2 },             // too long for a point
         { "(;SZ[9]\n;B[aa]W[bb])", 2 },         // two moves in one node
+        { "(;SZ[9]\n;B[aa][bb])", 2 },          // two points in one move
+        { "(;SZ[9]\n;B[aa]\nC[x]W[bb])", 2 },   // the line of the node, not of the second move
         { "(;SZ[9]\n\nAB[aa][zz])", 1 },        // setup off the board: the line of the node
         { "(;SZ[9]AB[aa:zz])", 1 },             // a rectangle off the board
+        { "(;SZ[9]AB[aabcc])", 1 },             // five characters, but no colon
+        { "(;SZ[9]AB[cc:aa])", 1 },             // corners the wrong way round
+        { "(;SZ[9]AB[ca:ac])", 1 },
+        { "(;SZ[9]AB[ac:ca])", 1 },
         { "(;SZ[2]AB[ba][ab]\n;W[aa])", 2 },    // suicide
         { "(;SZ[1])", 1 },                      // sizes a moku_board cannot hold
+        { "(;SZ[20])", 1 },
         { "(;SZ[25])", 1 },
         { "(;SZ[9:13])", 1 },
         { "(;SZ[nine])", 1 },
@@ -289,11 +313,28 @@ static int test_size(void) {
     mu_check(round_trips(&t));
     moku_tree_free(&t);
 
-    end = text;
-    for (size_t i = 0; i < count; i++, end += 2) memcpy(end, "(;", 2);
-    memset(end, ')', count);
-    end[count] = '\0';
-    mu_check(!parse(&t, text)); // nested deeper than any real game, and refused before the stack runs out
+    const size_t depths[2] = { 1000, 1001 }; // the deepest nesting allowed, and one more
+    for (int i = 0; i < 2; i++) {
+        end = text;
+        for (size_t j = 0; j < depths[i]; j++, end += 2) memcpy(end, "(;", 2);
+        memset(end, ')', depths[i]);
+        end[depths[i]] = '\0';
+        mu_check(parse(&t, text) == (i == 0));
+        moku_tree_free(&t);
+    }
+    free(text);
+
+    count = 50000; // variations at one node; hangs if adding one gets slower as they pile up
+    text = calloc(3 * count + 4, 1);
+    memcpy(text, "(;", 2);
+    end = text + 2;
+    for (size_t i = 0; i < count; i++, end += 3) memcpy(end, "(;)", 3);
+    *end = ')';
+    mu_check(parse(&t, text));
+    size_t found = 0;
+    for (const moku_node* n = t.root->first_child; n != NULL; n = n->next_sibling) found++;
+    mu_check(found == count);
+    moku_tree_free(&t);
     free(text);
     mu_end();
 }
@@ -343,6 +384,23 @@ static int test_files(void) {
     mu_check(moku_sgf_load(&saved, "build/saved.sgf", &error));
     mu_check(same_tree(t.root, saved.root));
     mu_check(!moku_sgf_save(&t, "build/no_such_folder/saved.sgf"));
+    mu_check(!moku_sgf_save(&t, "tests")); // a folder can't be replaced
+    mu_check(fopen("tests.tmp", "rb") == NULL);
+
+    // run out of room halfway through a save: it fails, and the old file is still there
+    signal(SIGXFSZ, SIG_IGN);
+    struct rlimit limit;
+    getrlimit(RLIMIT_FSIZE, &limit);
+    struct rlimit small = { .rlim_cur = 64, .rlim_max = limit.rlim_max };
+    setrlimit(RLIMIT_FSIZE, &small);
+    moku_tree_pass(&t);
+    bool ok = moku_sgf_save(&t, "build/saved.sgf");
+    setrlimit(RLIMIT_FSIZE, &limit);
+    mu_check(!ok && fopen("build/saved.sgf.tmp", "rb") == NULL);
+    moku_tree old;
+    mu_check(moku_sgf_load(&old, "build/saved.sgf", &error) && same_tree(old.root, saved.root));
+
+    moku_tree_free(&old);
     moku_tree_free(&saved);
     moku_tree_free(&t);
     remove("build/saved.sgf");
