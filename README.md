@@ -58,7 +58,7 @@ Undo takes back moves, stones, marks, and changes to variations. It leaves comme
 
 ## Reviewing a game
 
-The Review tab has KataGo look at every move of the variation on screen. The graph shows Black's win rate and who was ahead by how much, with a red dot on each of the biggest mistakes, and the list below it shows what was played and what KataGo would have played. Click a mistake to go to the position before it, or the graph to go to any move. You can keep looking around the game while the review runs.
+The Review tab has KataGo look at every move of the variation on screen. The graph shows Black's win rate and who was ahead by how much, with a red dot on each of the biggest mistakes, and the list below it shows what was played and what KataGo would have played. Click a mistake to go to the position before it, or the graph to go to any move. The graph scrolls sideways, and "Whole game" fits all of it in at once. You can keep looking around the game while the review runs.
 
 More depth takes longer, and finds smaller mistakes. The times are based on how fast KataGo has been on this computer.
 

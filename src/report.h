@@ -20,6 +20,9 @@ typedef struct moku_report {
     int typed;        // what is in it so far
     int player;       // whose mistakes to show, or MOKU_EMPTY for both
     Vector2 scroll;
+    bool whole;       // whether the graph shrinks to show the whole game
+    Vector2 graph_scroll;
+    const moku_node* followed; // the move the graph last scrolled to
 } moku_report;
 
 // draws the tab in area, and changes o right away; clicks in it can stop r and move the cursor of t; mouse is off the

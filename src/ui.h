@@ -46,4 +46,7 @@ const char* moku_ui_point(const moku_board* b, int p);
 // draws a rounded background for a group of things
 void moku_ui_card(Rectangle r);
 
+// the scroll closest to the old one that keeps the point at at least margin away from both ends of the view
+float moku_ui_follow(float scroll, float at, float view, float margin);
+
 #endif

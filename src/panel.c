@@ -139,11 +139,6 @@ static void draw_table(moku_panel* p, Rectangle r, const moku_board* b, const mo
     }
 }
 
-// the scroll closest to the old one that keeps the point at at least margin away from both ends of the view
-static float follow(float scroll, float at, float view, float margin) {
-    return fmaxf(fminf(scroll, view - margin - at), margin - at);
-}
-
 // the variation tree; a click on a move goes there
 static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
     bool grew = p->layout.nodes == NULL || p->layout.version != t->version;
@@ -158,8 +153,8 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
     int row;
     if ((grew || p->followed != t->cursor) && moku_layout_find(l, t->cursor, &col, &row)) {
         p->followed = t->cursor;
-        p->scroll.x = follow(p->scroll.x, (float)(col + 1) * node_size, r.width, 4.0f * node_size);
-        p->scroll.y = follow(p->scroll.y, (float)(row + 1) * node_size, r.height, 1.5f * node_size);
+        p->scroll.x = moku_ui_follow(p->scroll.x, (float)(col + 1) * node_size, r.width, 4.0f * node_size);
+        p->scroll.y = moku_ui_follow(p->scroll.y, (float)(row + 1) * node_size, r.height, 1.5f * node_size);
     }
     Rectangle view;
     p->scroll.x += GetMouseWheelMoveV().x * node_size * (float)CheckCollisionPointRec(p->mouse, r);

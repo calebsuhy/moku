@@ -92,3 +92,7 @@ const char* moku_ui_point(const moku_board* b, int p) {
 void moku_ui_card(Rectangle r) {
     DrawRectangleRounded(r, 16.0f / fminf(r.width, r.height), 8, MOKU_CARD);
 }
+
+float moku_ui_follow(float scroll, float at, float view, float margin) {
+    return fmaxf(fminf(scroll, view - margin - at), margin - at);
+}

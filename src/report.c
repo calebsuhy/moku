@@ -10,6 +10,8 @@
 static const float gap = 10.0f;
 static const float pad = 12.0f;
 static const float row_height = 24.0f; // of the mistakes
+static const float move_width = 6.0f;  // in the graph
+static const Color lead_color = { 118, 130, 148, 255 };
 
 // a box for a number; which tells the boxes apart, and value changes when typing is done
 static void draw_number(moku_report* p, Rectangle r, int which, int max, int* value) {
@@ -105,28 +107,52 @@ static void draw_controls(moku_report* p, Rectangle r, const moku_tree* t, moku_
 }
 
 // black's win rate as a line and the lead as bars, with a dot on each mistake; a click goes to that move
-static void draw_graph(Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, const int* mistakes, int n_mistakes) {
+static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, const int* mistakes, int n_mistakes) {
     moku_ui_card(r);
-    moku_ui_text("Black's win rate", r.x + pad, r.y + 8.0f, r.width, MOKU_SMALL, MOKU_ACCENT);
-    moku_ui_text_right("Score lead", r.x + r.width - pad, r.y + 8.0f, MOKU_SMALL, MOKU_MUTED);
-    Rectangle box = { r.x + pad, r.y + 28.0f, r.width - 2.0f * pad, r.height - 28.0f - pad };
-    DrawRectangleRec(box, MOKU_INSET);
-    float left = box.x + 5.0f;
-    float step = (box.width - 10.0f) / fmaxf((float)(review->n_line - 1), 1.0f);
+    moku_ui_text("Black's win rate", r.x + pad, r.y + 9.0f, r.width, MOKU_SMALL, MOKU_ACCENT);
+    moku_ui_text("Score lead", r.x + pad + 112.0f, r.y + 9.0f, r.width, MOKU_SMALL, lead_color);
+    bool whole = p->whole;
+    GuiCheckBox((Rectangle){ r.x + r.width - pad - 104.0f, r.y + 8.0f, 16.0f, 16.0f }, "Whole game", &p->whole);
+    if (p->whole != whole) p->followed = NULL;
+
+    // the move on screen, or the last one before the variation it is in
+    const moku_node* node = t->cursor;
+    while (node->parent != NULL && moku_review_find(review, node) == -1) {
+        node = node->parent;
+    }
+    int current = moku_review_find(review, node);
+    Rectangle bounds = { r.x + pad, r.y + 30.0f, r.width - 2.0f * pad, r.height - 30.0f - 8.0f };
+    float step = (bounds.width - 12.0f) / fmaxf((float)(review->n_line - 1), 1.0f);
+    if (!p->whole) step = fmaxf(step, move_width);
+    if (p->followed != t->cursor) {
+        p->followed = t->cursor;
+        p->graph_scroll.x = moku_ui_follow(p->graph_scroll.x, 6.0f + (float)current * step, bounds.width, bounds.width / 5.0f);
+    }
+    Vector2 wheel = GetMouseWheelMoveV();
+    float turn = (fabsf(wheel.x) > fabsf(wheel.y)) ? wheel.x : wheel.y;
+    p->graph_scroll.x += turn * 4.0f * move_width * (float)CheckCollisionPointRec(mouse, bounds);
+    Rectangle content = { 0.0f, 0.0f, 10.0f + (float)(review->n_line - 1) * step, 0.0f };
+    Rectangle box = { bounds.x + 1.0f, bounds.y + 1.0f, bounds.width - 2.0f, bounds.height - 2.0f };
+    if (content.width > box.width) box.height -= (float)GuiGetStyle(LISTVIEW, SCROLLBAR_WIDTH);
+    Rectangle view; // only as high as the content, which has no height of its own
+    GuiScrollPanel(bounds, NULL, content, &p->graph_scroll, &view);
+    p->graph_scroll.y = 0.0f;
+    float left = bounds.x + 6.0f + p->graph_scroll.x;
     float middle = box.y + box.height / 2.0f;
     float half = box.height / 2.0f - 5.0f;
-    float most = 20.0f; // the lead that reaches the edge
+    float most = 10.0f; // the lead that reaches the edge
     for (int i = 0; i < review->n_line; i++) {
         const moku_analysis* a = review->line[i]->analysis;
         if (a != NULL) most = fmaxf(most, fabsf(a->lead));
     }
 
+    BeginScissorMode((int)box.x, (int)box.y, (int)box.width, (int)box.height);
     for (int i = 0; i < review->n_line; i++) {
         const moku_analysis* a = review->line[i]->analysis;
         if (a == NULL) continue;
         float height = half * fabsf(a->lead) / most;
         float bar = fmaxf(step * 0.8f, 1.0f);
-        DrawRectangleRec((Rectangle){ left + (float)i * step - bar / 2.0f, (a->lead > 0.0f) ? middle - height : middle, bar, height }, MOKU_EDGE);
+        DrawRectangleRec((Rectangle){ left + (float)i * step - bar / 2.0f, (a->lead > 0.0f) ? middle - height : middle, bar, height }, lead_color);
     }
     DrawLineEx((Vector2){ box.x, middle }, (Vector2){ box.x + box.width, middle }, 1.0f, MOKU_MUTED);
     for (int i = 1; i < review->n_line; i++) {
@@ -143,17 +169,13 @@ static void draw_graph(Rectangle r, Vector2 mouse, moku_tree* t, const moku_revi
         DrawCircleV(pos, 4.5f, MOKU_INSET);
         DrawCircleV(pos, 3.5f, (Color){ 232, 102, 74, 255 });
     }
-
-    // the move on screen, or the last one before the variation it is in
-    const moku_node* node = t->cursor;
-    while (node->parent != NULL && moku_review_find(review, node) == -1) {
-        node = node->parent;
-    }
-    float x = left + (float)moku_review_find(review, node) * step;
+    float x = left + (float)current * step;
     DrawLineEx((Vector2){ x, box.y }, (Vector2){ x, box.y + box.height }, 1.5f, Fade(MOKU_TEXT, 0.75f));
+    EndScissorMode();
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, box)) {
         int i = (int)roundf((mouse.x - left) / step);
         t->cursor = review->line[(i < 0) ? 0 : (i >= review->n_line) ? review->n_line - 1 : i];
+        p->followed = t->cursor; // it is in view already
     }
 }
 
@@ -219,7 +241,7 @@ void moku_report_draw(moku_report* p, Rectangle area, Vector2 mouse, moku_tree* 
     int n = moku_review_mistakes(r, p->player, o->mistakes, mistakes);
     draw_controls(p, (Rectangle){ area.x, area.y, area.width, 124.0f }, t, r, o);
     float y = area.y + 124.0f + gap;
-    draw_graph((Rectangle){ area.x, y, area.width, 116.0f }, mouse, t, r, mistakes, n);
-    y += 116.0f + gap;
+    draw_graph(p, (Rectangle){ area.x, y, area.width, 128.0f }, mouse, t, r, mistakes, n);
+    y += 128.0f + gap;
     draw_mistakes(p, (Rectangle){ area.x, y, area.width, area.y + area.height - y }, mouse, t, r, mistakes, n, &o->mistakes);
 }
