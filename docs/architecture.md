@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, and `menu.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, and `menu.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `render
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
 | `font` | the fonts, and adding the Chinese, Japanese, and Korean characters a game needs | `tree` |
+| `sound` | makes the sound of a stone and plays it | |
 | `render` | draws the board, stones, marks, analysis, and status line | `art`, `font`, `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
 | `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `rules`, `sgf`, `tree` |

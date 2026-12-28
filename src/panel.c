@@ -63,7 +63,7 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
 }
 
 // players, who is winning, and where in the game this is
-static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku_analysis* a) {
+static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku_analysis* a, bool animate) {
     moku_ui_card(r);
     float width = r.width - 2.0f * pad;
     float x = r.x + pad;
@@ -74,7 +74,8 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     y += 46.0f;
     Rectangle bar = { x, y, width, 20.0f };
     DrawRectangleRounded(bar, 0.5f, 6, MOKU_INSET);
-    if (a != NULL) p->winrate = a->winrate;
+    float step = (animate && p->winrate >= 0.0f) ? 1.0f - expf(-GetFrameTime() / 0.05f) : 1.0f; // most of the way in a tenth of a second
+    if (a != NULL) p->winrate += (a->winrate - p->winrate) * step;
     if (a != NULL || (p->waiting && p->winrate >= 0.0f)) {
         // without its numbers, the last bar stays up until katago answers, so it doesn't blink on every step
         DrawRectangleRounded(bar, 0.5f, 6, (Color){ 236, 232, 222, 255 });
@@ -554,7 +555,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     float x = area.x + gap;
     float y = area.y + gap;
     float width = area.width - 2.0f * gap;
-    draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a);
+    draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a, s->animate);
     y += 116.0f + gap;
 
     float tabs = 28.0f + gap;

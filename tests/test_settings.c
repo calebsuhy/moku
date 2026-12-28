@@ -34,7 +34,8 @@ static bool loaded(const char* text) {
 static bool is_default(void) {
     return s.human[0] == '\0' && s.play.color == MOKU_BLACK && s.play.rank == 8 && s.play.handicap == 0 && s.play.teach && s.play.limit == 3
         && s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.review.taken && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
-        && s.config[0] == '\0' && s.view.suggestions && s.view.lines && !s.view.territory && s.view.coordinates;
+        && s.config[0] == '\0' && s.view.suggestions && s.view.lines && !s.view.territory && s.view.coordinates
+        && s.animate && s.sound;
 }
 
 // tests
@@ -56,6 +57,8 @@ static int test_save_and_load(void) {
     s.rules = 5;
     s.komi = -7.5;
     s.view = (moku_view){ false, false, true, false };
+    s.animate = false;
+    s.sound = false;
     static moku_settings before;
     before = s;
     mu_check(moku_settings_save(&s, FILE_PATH)); // makes the folders
@@ -69,7 +72,7 @@ static int test_save_and_load(void) {
     mu_check(s.review.visits == 400 && s.review.mistakes == 50 && !s.review.check && !s.review.taken && s.speed == 9000);
     mu_check(strcmp(s.human, "/h/d.bin.gz") == 0 && s.play.color == MOKU_EMPTY && s.play.rank == MOKU_FULL_STRENGTH);
     mu_check(s.play.handicap == 9 && !s.play.teach && s.play.limit == 50);
-    mu_check(!s.view.suggestions && !s.view.lines && s.view.territory && !s.view.coordinates);
+    mu_check(!s.view.suggestions && !s.view.lines && s.view.territory && !s.view.coordinates && !s.animate && !s.sound);
     mu_check(moku_settings_save(&s, FILE_PATH)); // over the old file
     mu_end();
 }

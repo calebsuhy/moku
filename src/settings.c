@@ -17,7 +17,8 @@
 moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
         .review = { .visits = 100, .mistakes = 5, .check = true, .taken = true },
-        .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 } }; // 12 kyu
+        .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 }, // 12 kyu
+        .animate = true, .sound = true };
 }
 
 bool moku_settings_path(char out[MOKU_PATH_MAX]) {
@@ -118,6 +119,8 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_bool(json, "review_check", &s->review.check);
     read_bool(json, "review_taken", &s->review.taken);
     read_bool(json, "play_teach", &s->play.teach);
+    read_bool(json, "animate", &s->animate);
+    read_bool(json, "sound", &s->sound);
     cJSON_Delete(json);
 
     return true;
@@ -161,6 +164,8 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddNumberToObject(json, "play_handicap", s->play.handicap) != NULL
         && cJSON_AddBoolToObject(json, "play_teach", s->play.teach) != NULL
         && cJSON_AddNumberToObject(json, "play_limit", s->play.limit) != NULL
+        && cJSON_AddBoolToObject(json, "animate", s->animate) != NULL
+        && cJSON_AddBoolToObject(json, "sound", s->sound) != NULL
         && cJSON_AddNumberToObject(json, "speed", s->speed) != NULL;
     char* text = ok ? cJSON_Print(json) : NULL;
     cJSON_Delete(json);

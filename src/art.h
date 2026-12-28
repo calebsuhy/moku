@@ -15,6 +15,6 @@ void moku_art_board(Rectangle r);
 void moku_art_stone(Vector2 center, float radius, int color, float alpha);
 
 // what a stone throws on the board; draw all of these before the stones
-void moku_art_shadow(Vector2 center, float radius);
+void moku_art_shadow(Vector2 center, float radius, float alpha);
 
 #endif

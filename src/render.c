@@ -111,17 +111,31 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     }
 }
 
-void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point, bool bad) {
+// how much is left of something that takes a while: 1 at first, 0 at the end, and slower toward it
+static float left_of(float since, float duration) {
+    float t = 1.0f - fminf(since / duration, 1.0f);
+    return t * t;
+}
+
+void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_board* before, float since, int last_point, bool bad) {
     if (g->n != b->n) {
         return;
     }
 
     float radius = g->cell * stone_frac;
-    for (int p = 0; p < b->stride * b->stride; p++) {
-        if (b->cells[p] == MOKU_BLACK || b->cells[p] == MOKU_WHITE) moku_art_shadow(point_pos(g, p), radius);
-    }
-    for (int p = 0; p < b->stride * b->stride; p++) {
-        moku_art_stone(point_pos(g, p), radius, b->cells[p], 1.0f);
+    float drop = left_of(since, MOKU_SETTLE);
+    float fade = left_of(since, MOKU_FADE);
+    for (int i = 0; i < 2 * b->stride * b->stride; i++) { // the shadows first
+        int p = i % (b->stride * b->stride);
+        bool stone = b->cells[p] == MOKU_BLACK || b->cells[p] == MOKU_WHITE;
+        bool was = before != NULL && (before->cells[p] == MOKU_BLACK || before->cells[p] == MOKU_WHITE);
+        if (!stone && !was) {
+            continue;
+        }
+        bool lands = stone && before != NULL && !was;
+        float alpha = !stone ? fade : lands ? 1.0f - 0.3f * drop : 1.0f;
+        if (i == p) moku_art_shadow(point_pos(g, p), radius, alpha);
+        else moku_art_stone(point_pos(g, p), lands ? radius * (1.0f + 0.16f * drop) : radius, stone ? b->cells[p] : before->cells[p], alpha);
     }
     if (last_point != MOKU_NO_POINT) {
         Color ring = bad ? MOKU_BAD : (b->cells[last_point] == MOKU_BLACK) ? WHITE : BLACK;
@@ -293,21 +307,24 @@ void moku_render_dead(const moku_grid* g, const moku_board* b, const moku_analys
 void moku_render_score(const moku_grid* g, const moku_score* s) {
     const moku_board* b = &s->node->board;
     moku_board live = moku_score_live(s);
-    moku_render_stones(g, &live, MOKU_NO_POINT, false);
+    moku_render_stones(g, &live, NULL, 0.0f, MOKU_NO_POINT, false);
     for (int p = 0; p < b->stride * b->stride; p++) {
         if (s->dead[p]) moku_render_ghost(g, p, b->cells[p]);
         if (s->owner[p] != MOKU_EMPTY) draw_square(g, p, g->cell * 0.3f, (s->owner[p] == MOKU_BLACK) ? BLACK : WHITE);
     }
 }
 
-void moku_render_pass(const moku_grid* g, int color, bool bad) {
+void moku_render_pass(const moku_grid* g, int color, bool bad, float since) {
     // in the wood past the lowest stones, which the labels leave free there
     float span = (float)(g->n - 1) * g->cell;
     float strip = label_size_of(g) * strip_frac;
-    float size = strip * 0.55f;
+    float large = left_of(fmaxf(since - MOKU_HOLD, 0.0f), MOKU_SHRINK);
+    float size = strip * 0.55f * (1.0f + 2.0f * large);
     const char* text = (color == MOKU_BLACK) ? "Black passed" : "White passed";
     float width = MeasureTextEx(moku_font(), text, size, 0.0f).x;
-    Vector2 center = { g->x0 + span / 2.0f, g->y0 + span + g->cell * stone_frac + strip * 0.5f };
+    float middle = g->y0 + span / 2.0f;
+    float edge = g->y0 + span + g->cell * stone_frac + strip * 0.5f;
+    Vector2 center = { g->x0 + span / 2.0f, edge + (middle - edge) * large };
     Rectangle badge = { center.x - width / 2.0f - size * 0.8f, center.y - size * 0.75f, width + size * 1.6f, size * 1.5f };
     DrawRectangleRounded(badge, 1.0f, 12, (color == MOKU_BLACK) ? BLACK : RAYWHITE);
     DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, bad ? MOKU_BAD : BLACK); // so a white one stands out from white stones

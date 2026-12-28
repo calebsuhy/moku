@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "setup.h"
 #include "sgf.h"
+#include "sound.h"
 #include "tree.h"
 #include "ui.h"
 #include <raylib.h>
@@ -46,6 +47,10 @@ typedef struct app {
 
     int seen_messages;
     double message_until;    // when the last message goes away
+
+    const moku_node* shown;  // the position on screen in the last frame
+    double reached;          // when it got there
+    bool moving;             // whether it got there by one move from the position before, which is shown for a moment
 
     // this frame
     bool blocked;            // whether a window is in front
@@ -81,12 +86,22 @@ static bool hidden(const app* m) {
     return m->play.on && !m->play.show && m->play.look == MOKU_LOOK_NONE;
 }
 
-// what katago is doing; brief leaves out what the panel shows elsewhere
-static const char* katago_status(const app* m, bool brief) {
+// whether katago is there and working, and how many positions it looks at in a second
+static const char* engine_status(const app* m) {
     static const char* const states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
-    const moku_analysis* n = m->tree.cursor->analysis;
     if (m->engine.state != MOKU_ENGINE_READY) return states[m->engine.state];
     if (!m->analyst.on) return "paused";
+    const char* doing = m->analyst.running ? "thinking" : "ready";
+    double speed = m->analyst.speed;
+    if (speed <= 0.0) return doing;
+
+    return (speed < 1000.0) ? TextFormat("%s, %.0f/s", doing, speed) : TextFormat("%s, %.1fk/s", doing, speed / 1000.0);
+}
+
+// what katago thinks of the position; brief leaves out what the panel shows elsewhere
+static const char* katago_status(const app* m, bool brief) {
+    const moku_analysis* n = m->tree.cursor->analysis;
+    if (m->engine.state != MOKU_ENGINE_READY || !m->analyst.on) return engine_status(m);
     if (hidden(m)) return "hidden, Space shows it";
     if (m->tree.cursor->refused) return "can't analyze this position";
     if (n == NULL) return "thinking";
@@ -155,6 +170,7 @@ static bool update_files(app* m) {
         moku_tree_free(&m->tree);
         m->tree = loaded;
         moku_font_need_all(&m->tree);
+        m->shown = NULL; // it is gone
         m->play = (moku_play){ 0 };
         if (action == MOKU_NEW && m->starting) start_game(m, true);
     }
@@ -273,14 +289,28 @@ static void read_mouse(app* m) {
         moku_panel_use_tool(&m->panel, t, m->p);
     }
     else if (m->can_play) {
-        moku_tree_play(t, to_move, m->p);
+        if (moku_tree_play(t, to_move, m->p) && m->settings.sound) moku_sound_play();
         moku_play_moved(&m->play, t, GetTime());
         m->can_play = false; // the point is taken now, so no ghost this frame
     }
 }
 
+// seconds since the last move was made, or a long time when it isn't to be seen moving
+static float time_moving(app* m) {
+    const moku_node* node = m->tree.cursor;
+    double now = GetTime();
+    if (node != m->shown) {
+        bool held = now - m->reached < 0.15; // an arrow key, which goes through many moves quickly
+        m->moving = m->settings.animate && !held && node->parent != NULL && node->parent == m->shown;
+        m->shown = node;
+        m->reached = now;
+    }
+
+    return m->moving ? (float)(now - m->reached) : 1e9f;
+}
+
 // the board and everything on it; a may be NULL
-static void draw_board(const app* m, const moku_analysis* a) {
+static void draw_board(const app* m, const moku_analysis* a, float since) {
     const moku_node* node = m->tree.cursor;
     const moku_board* b = &node->board;
     const moku_view* view = &m->settings.view;
@@ -301,8 +331,7 @@ static void draw_board(const app* m, const moku_analysis* a) {
     int last = node->point; // its ring gives way to a mark on the same stone
     if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
     bool bad = moku_tree_prop(node, "BM") != NULL;
-    moku_render_stones(&m->grid, b, last, bad);
-    if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) moku_render_pass(&m->grid, node->color, bad);
+    moku_render_stones(&m->grid, b, (since < MOKU_FADE) ? &node->parent->board : NULL, since, last, bad);
     if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
     if (hints != NULL && hints->n_moves > 0 && m->play.look != MOKU_LOOK_NONE) {
         moku_render_line(&m->grid, &hints->moves[0], b->to_move);
@@ -322,6 +351,14 @@ static void draw_board(const app* m, const moku_analysis* a) {
         ghost = (m->panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : (m->panel.tool == MOKU_TOOL_WHITE) ? MOKU_WHITE : MOKU_EMPTY;
     }
     if (ghost != MOKU_EMPTY) moku_render_ghost(&m->grid, m->p, ghost);
+}
+
+// a pass, over everything else on the board since it starts out large
+static void draw_pass(const app* m, float since) {
+    const moku_node* node = m->tree.cursor;
+    if (m->score.node == NULL && node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
+        moku_render_pass(&m->grid, node->color, moku_tree_prop(node, "BM") != NULL, since);
+    }
 }
 
 // the panel and the bar
@@ -353,7 +390,11 @@ static void draw_controls(app* m, const moku_analysis* a) {
         message = TextFormat(m->score.final ? "%s, Enter saves it, Escape closes" : "Estimate %s, C for final, Escape closes", moku_score_result(&m->score));
     }
     bool changed = m->tree.changed || m->panel.edit.changed;
-    moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message);
+    char katago[96] = "";
+    bool ready = m->engine.state == MOKU_ENGINE_READY;
+    Color light = (ready && m->analyst.on) ? (Color){ 76, 195, 138, 255 } : (ready || m->engine.state == MOKU_ENGINE_STARTING) ? MOKU_ACCENT : MOKU_BAD;
+    if (m->panel_w > 0) snprintf(katago, sizeof(katago), "KataGo %s", engine_status(m));
+    moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message, katago, light);
     if (clicked != MOKU_MENU_NONE) m->item = clicked;
 }
 
@@ -428,7 +469,9 @@ static void analyze(app* m) {
     m->analyst.profile = guess ? moku_play_profile(m->play.rank) : NULL;
     moku_engine_poll(&m->engine);
     moku_analyst_update(&m->analyst, &m->engine, &m->tree, GetTime());
+    const moku_node* before = m->tree.cursor;
     moku_play_update(&m->play, &m->tree, &m->analyst, &o, GetTime());
+    if (m->tree.cursor != before && m->tree.cursor->point != MOKU_NO_POINT && m->settings.sound) moku_sound_play(); // its move
     if (m->play.bad) m->panel.tab = MOKU_TAB_PLAY;
     if (m->play.over && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2 && !m->counted) start_count(m);
     m->counted = m->play.over;
@@ -478,6 +521,7 @@ int main(int argc, char** argv) {
 
     open_window();
     moku_panel_init(&m.panel);
+    if (m.settings.sound) moku_sound_init();
     start_engine(&m);
 
     while (update_files(&m)) {
@@ -497,7 +541,9 @@ int main(int argc, char** argv) {
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);
         const moku_analysis* a = (m.analyst.on && !hidden(&m)) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
-        draw_board(&m, a);
+        float since = time_moving(&m);
+        draw_board(&m, a, since);
+        draw_pass(&m, since);
         moku_ui_lock(m.blocked);
         draw_controls(&m, a);
         moku_ui_lock(false);
@@ -520,6 +566,7 @@ int main(int argc, char** argv) {
     moku_panel_reset(&m.panel);
     moku_review_reset(&m.review);
     moku_tree_free(&m.tree);
+    moku_sound_shutdown();
     moku_art_shutdown();
     moku_font_shutdown();
     CloseWindow();

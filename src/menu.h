@@ -30,8 +30,9 @@ typedef struct moku_settings_window {
     bool human;    // whether the network for playing at a rank was found; set this before drawing
 } moku_settings_window;
 
-// draws the bar across a window of this width and returns what was clicked; message replaces the name unless it is ""
-moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message);
+// draws the bar across a window of this width and returns what was clicked; message replaces the name unless it is "", and
+// katago says what it is doing next to a light of this color, unless it is ""
+moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message, const char* katago, Color light);
 
 // draws the question about saving; returns true once it is answered
 bool moku_menu_ask(const char* name, moku_answer* answer);

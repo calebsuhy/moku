@@ -98,6 +98,8 @@ Territory and captures count under Japanese and Korean rules, and stones and ter
 
 Use the buttons at the top to start, open, and save games, or drag a file onto the window. moku asks before unsaved changes are lost. If a file has several games, only the first one is opened, and saving asks for a new file so the others are kept.
 
+Stones, passes, and the win rate move for a moment when something changes, and a stone makes a sound when it is played. Both can be turned off in the settings.
+
 The settings are in `~/Library/Application Support/moku/settings.json` on a Mac and in `~/.config/moku/settings.json` on Linux. Deleting that file brings back the defaults.
 
 ## Keys

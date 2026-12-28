@@ -12,7 +12,7 @@ static const float pad = 20.0f;
 static const float row = 38.0f;    // between the rows of the settings
 static const float height = 26.0f; // of buttons and boxes
 
-moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message) {
+moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message, const char* katago, Color light) {
     static const char* const labels[] = { "New", "Open", "Save", "Save as", "Count" };
     static const float widths[] = { 50.0f, 54.0f, 50.0f, 70.0f, 60.0f };
     DrawRectangleRec((Rectangle){ 0.0f, 0.0f, width, MOKU_MENU_HEIGHT }, MOKU_CARD);
@@ -24,10 +24,18 @@ moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const
         x += widths[i] + 6.0f;
     }
     if (GuiButton((Rectangle){ width - 86.0f, y, 76.0f, height }, "Settings")) item = MOKU_MENU_SETTINGS;
+    float right = width - 96.0f;
+    if (katago[0] != '\0') {
+        Rectangle box = { right - 176.0f, y, 176.0f, height };
+        DrawRectangleRounded(box, 1.0f, 12, MOKU_INSET);
+        DrawCircleV((Vector2){ box.x + 14.0f, box.y + height / 2.0f }, 4.0f, light);
+        moku_ui_text(katago, box.x + 26.0f, box.y + 7.0f, box.width - 36.0f, MOKU_SMALL, MOKU_MUTED);
+        right = box.x;
+    }
 
     bool told = message[0] != '\0';
     const char* text = told ? message : changed ? TextFormat("%s, edited", name) : name;
-    moku_ui_text(text, x + 10.0f, y + 6.0f, width - x - 110.0f, MOKU_BODY, told ? MOKU_ACCENT : MOKU_MUTED);
+    moku_ui_text(text, x + 10.0f, y + 6.0f, right - x - 20.0f, MOKU_BODY, told ? MOKU_ACCENT : MOKU_MUTED);
 
     return item;
 }
@@ -93,7 +101,7 @@ static void draw_komi(float x, float y, double* komi) {
 
 void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     static const int sizes[] = { 19, 13, 9 };
-    Rectangle r = draw_window(560.0f, 346.0f + row);
+    Rectangle r = draw_window(560.0f, 376.0f + 2.0f * row);
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
     float control = x + indent;
@@ -124,6 +132,11 @@ void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     y += row;
     draw_komi(x, y, &s->komi);
 
+    y += row + 8.0f;
+    moku_ui_text("Moves", x, y, width, MOKU_SMALL, MOKU_MUTED);
+    y += 22.0f;
+    GuiCheckBox((Rectangle){ x, y + 6.0f, 14.0f, 14.0f }, "Animations", &s->animate);
+    GuiCheckBox((Rectangle){ control, y + 6.0f, 14.0f, 14.0f }, "Stone sound", &s->sound);
     if (GuiButton((Rectangle){ r.x + r.width - pad - 80.0f, y, 80.0f, height }, "Done") || IsKeyPressed(KEY_ESCAPE)) {
         w->open = false;
         w->typing = false;

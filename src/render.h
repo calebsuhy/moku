@@ -23,15 +23,22 @@ void moku_render_board(const moku_grid* g, bool coordinates);
 
 #define MOKU_BAD (Color){ 232, 102, 74, 255 } // for bad moves
 
-// draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT, which is red for a bad move; g and b must
-// have the same n
-void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point, bool bad);
+// how long the parts of a move take on screen, in seconds
+#define MOKU_SETTLE 0.12f // a stone that was just played
+#define MOKU_FADE 0.2f    // the stones it captured
+#define MOKU_HOLD 0.45f   // a pass, in the middle of the board
+#define MOKU_SHRINK 0.2f  // and on its way to the edge
+
+// draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT, which is red for a bad move; before is
+// the board that the last move changed since seconds ago, or NULL to draw nothing moving; all must have the same n
+void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_board* before, float since, int last_point, bool bad);
 
 // draws the stones with the dead ones see-through, and a small square on each point that is someone's
 void moku_render_score(const moku_grid* g, const moku_score* s);
 
-// says under the grid that color passed, with a red outline when that was a bad move
-void moku_render_pass(const moku_grid* g, int color, bool bad);
+// says under the grid that color passed, with a red outline when that was a bad move; that was since seconds ago, and at
+// first it is large
+void moku_render_pass(const moku_grid* g, int color, bool bad, float since);
 
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);
