@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 
+#include "analysis.h"
 #include "board.h"
 #include "grid.h"
 #include "tree.h"
@@ -27,10 +28,23 @@ void moku_render_ghost(const moku_grid* g, int col, int row, int color);
 float moku_render_status_height(void);
 
 // draws the move number, whose turn it is (or "Game over" when over is true), both capture counts, and what katago is
-// doing on one line at the top of the window
+// doing on one line at the top of the window, made smaller when it doesn't fit
 void moku_render_status(const moku_board* b, int move, bool over, const char* katago);
 
-// draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn
-void moku_render_variations(const moku_grid* g, const moku_node* node);
+// draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn, and
+// letters move to a corner of the suggestions in a, which may be NULL
+void moku_render_variations(const moku_grid* g, const moku_node* node, const moku_analysis* a);
+
+// draws a circle on each move katago suggests, with its win rate and the points it loses
+void moku_render_suggestions(const moku_grid* g, const moku_analysis* a);
+
+// draws how play is expected to go after move, as numbered stones; color moves first
+void moku_render_line(const moku_grid* g, const moku_suggestion* move, int color);
+
+// shades every point by who is likely to get it; call before the stones, which go on top
+void moku_render_territory(const moku_grid* g, const moku_board* b, const moku_analysis* a);
+
+// marks the stones on b that are likely dead; call after the stones
+void moku_render_dead(const moku_grid* g, const moku_board* b, const moku_analysis* a);
 
 #endif

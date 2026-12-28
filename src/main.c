@@ -1,3 +1,4 @@
+#include "analysis.h"
 #include "engine.h"
 #include "grid.h"
 #include "render.h"
@@ -53,6 +54,28 @@ static bool save_game(const moku_tree* t, const char* path, bool own) {
     return ok || own;
 }
 
+// what the status line says about katago
+static const char* katago_status(const moku_engine* e, const moku_analyst* a, const moku_node* node) {
+    static const char* const states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
+    if (e->state != MOKU_ENGINE_READY) {
+        return states[e->state];
+    }
+    if (!a->on) {
+        return "paused";
+    }
+    if (a->refused && a->node == node) {
+        return "can't analyze this position";
+    }
+    if (node->analysis == NULL) {
+        return "thinking";
+    }
+
+    const moku_analysis* n = node->analysis;
+    bool pass = n->n_moves > 0 && n->moves[0].point == MOKU_NO_POINT;
+    return TextFormat("B %.1f%%, %c+%.1f, %d visits%s", n->winrate * 100.0f, (n->lead >= 0.0f) ? 'B' : 'W',
+        fabsf(n->lead), n->visits, pass ? ", pass is best" : "");
+}
+
 int main(int argc, char** argv) {
     const char* file = NULL; // the game given on the command line
     moku_engine_paths paths = { 0 };
@@ -87,18 +110,22 @@ int main(int argc, char** argv) {
     SetTargetFPS(60);
     moku_render_init();
 
-    const char* states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
     moku_engine engine = { 0 };
     moku_engine_start(&engine, &paths);
+    moku_analyst analyst = { .on = true };
+    bool territory = false; // whether to shade who is likely to get each point
 
     while (!WindowShouldClose()) {
         // katago
         if (IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
+        if (IsKeyPressed(KEY_SPACE)) analyst.on = !analyst.on;
+        if (IsKeyPressed(KEY_T)) territory = !territory;
         moku_engine_poll(&engine);
-        while (moku_engine_line(&engine) != NULL) {} // nothing is asked yet, so there are no answers to use
+        moku_analyst_update(&analyst, &engine, &t, GetTime());
 
         // files and board size
         if (shortcut(KEY_O)) {
+            moku_analyst_drop(&analyst, &engine);
             own = open_game(&t, path);
         }
         else if (shortcut(KEY_S)) {
@@ -107,6 +134,7 @@ int main(int argc, char** argv) {
         else if (IsKeyPressed(KEY_S)) {
             size_i = (size_i + 1) % 3;
             own = false;
+            moku_analyst_drop(&analyst, &engine);
             moku_tree_free(&t);
             if (!moku_tree_init(&t, sizes[size_i])) {
                 break;
@@ -157,13 +185,27 @@ int main(int argc, char** argv) {
         ClearBackground(DARKGRAY);
 
         const moku_board* b = &t.cursor->board; // read after the moves, since they move the cursor
-        moku_render_board(&g);
-        moku_render_stones(&g, b, t.cursor->point);
-        moku_render_variations(&g, t.cursor);
-        if (can_play) {
-            moku_render_ghost(&g, col, row, b->to_move);
+        over = moku_tree_passes(&t) >= 2;
+        const moku_analysis* a = analyst.on ? t.cursor->analysis : NULL;
+        const moku_analysis* hints = over ? NULL : a;
+        const moku_suggestion* hovered = NULL;
+        for (int i = 0; can_play && hints != NULL && i < hints->n_moves; i++) {
+            if (hints->moves[i].point == p) hovered = &hints->moves[i];
         }
-        moku_render_status(b, moku_tree_depth(&t), moku_tree_passes(&t) >= 2, states[engine.state]);
+
+        moku_render_board(&g);
+        if (a != NULL && territory) moku_render_territory(&g, b, a);
+        moku_render_stones(&g, b, t.cursor->point);
+        if (a != NULL && territory) moku_render_dead(&g, b, a);
+        if (hovered != NULL) {
+            moku_render_line(&g, hovered, b->to_move);
+        }
+        else {
+            if (hints != NULL) moku_render_suggestions(&g, hints);
+            moku_render_variations(&g, t.cursor, hints);
+            if (can_play) moku_render_ghost(&g, col, row, b->to_move);
+        }
+        moku_render_status(b, moku_tree_depth(&t), over, katago_status(&engine, &analyst, t.cursor));
 
         EndDrawing();
     }

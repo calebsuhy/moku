@@ -10,7 +10,8 @@ Each module knows about one thing, and only `main.c` and `render.c` use raylib. 
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
 | `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
 | `engine` | runs KataGo and trades lines of text with it | |
-| `render` | draws the board, stones, and status line | `grid`, `board`, `tree` |
+| `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `tree`, `board`, `grid` |
+| `render` | draws the board, stones, analysis, and status line | `grid`, `board`, `tree`, `analysis` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
 ## The game tree
@@ -30,6 +31,16 @@ Files are read leniently, since real ones break the rules. The moves in a file a
 KataGo runs as a separate program, with a pipe into it and a pipe out of it. Both pipes are set to never wait, and `main` checks them once per frame, so a slow or stuck KataGo can't freeze the window and no threads are needed.
 
 KataGo reads its input only after its network has loaded, so moku asks for its version first and counts it as ready when the answer arrives. It quits when its input closes, which happens even if moku crashes, though not before it has finished loading. When moku closes normally, it kills a KataGo that hasn't quit within a second.
+
+## Analysis
+
+Each question gets a new number, and an answer only counts if it has the number of the latest question. That is what keeps a late answer from landing on the wrong position. Moving to another position tells KataGo to stop working on the old one, and the next question waits a tenth of a second, so holding an arrow key asks once at the end.
+
+An answer is checked completely before any of it is used, then stored in the node, from the tree's arena. Coming back to a position shows it again right away, and closing a game frees it with everything else.
+
+A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
+
+[cJSON](https://github.com/DaveGamble/cJSON) reads the answers. It is in `third_party`, version 1.7.19, unchanged.
 
 ## Superko
 

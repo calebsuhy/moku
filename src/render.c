@@ -15,6 +15,7 @@ static const float stone_frac = 0.48f;   // stone radius relative to cell size
 static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
 static const float status_min = 16.0f;   // smallest status font size, in pixels
 static const float var_frac = 0.36f;     // variation letter background radius relative to cell size
+static const float hint_frac = 0.45f;    // suggestion circle radius relative to cell size
 static const Color wood = { 198, 152, 92, 255 }; // board background
 
 // state
@@ -36,6 +37,18 @@ static void draw_stone(Vector2 center, float radius, int color, float alpha) {
         DrawCircleV(center, radius, Fade(BLACK, alpha));
         DrawCircleV(center, radius - 1.5f, Fade(WHITE, alpha));
     }
+}
+
+// where the cell p is on screen
+static Vector2 point_pos(const moku_grid* g, int p) {
+    int stride = g->n + 2;
+    return (Vector2){ moku_grid_px(g, p % stride - 1), moku_grid_py(g, p / stride - 1) };
+}
+
+// draws text centered on pos
+static void draw_label(const char* text, Vector2 pos, float size, Color color) {
+    Vector2 dim = MeasureTextEx(label_font, text, size, 0.0f);
+    DrawTextEx(label_font, text, (Vector2){ pos.x - dim.x / 2.0f, pos.y - dim.y / 2.0f }, size, 0.0f, color);
 }
 
 // status font size for the current window
@@ -164,12 +177,12 @@ void moku_render_status(const moku_board* b, int move, bool over, const char* ka
     }
     const char* text = TextFormat("Move %d -- %s -- Captures: Black %d, White %d -- KataGo: %s",
         move, turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE], katago);
+    float fit = (GetScreenWidth() - 2.0f * pos.x) / MeasureTextEx(label_font, text, size, 0.0f).x;
+    size *= fminf(fit, 1.0f);
     DrawTextEx(label_font, text, pos, size, 0.0f, RAYWHITE);
 }
 
-void moku_render_variations(const moku_grid* g, const moku_node* node) {
-    float radius = g->cell * var_frac;
-    float size = 0.6f * g->cell;
+void moku_render_variations(const moku_grid* g, const moku_node* node, const moku_analysis* a) {
     char letter = 'A';
     for (moku_node* child = node->first_child; child != NULL; child = child->next_sibling) {
         if (letter > 'Z') {
@@ -177,18 +190,85 @@ void moku_render_variations(const moku_grid* g, const moku_node* node) {
         }
         
         if (child->point != MOKU_NO_POINT) {
-            int col = child->point % child->board.stride - 1;
-            int row = child->point / child->board.stride - 1;
-            float x = moku_grid_px(g, col);
-            float y = moku_grid_py(g, row);
-            Vector2 pos = { x, y };
+            Vector2 pos = point_pos(g, child->point);
+            float radius = g->cell * var_frac;
+            for (int i = 0; a != NULL && i < a->n_moves; i++) {
+                if (a->moves[i].point == child->point) {
+                    pos.x -= g->cell * 0.36f;
+                    pos.y -= g->cell * 0.36f;
+                    radius = g->cell * 0.18f;
+                }
+            }
             char label[2] = { letter, '\0' };
-            Vector2 dim = MeasureTextEx(label_font, label, size, 0.0f);
-            Vector2 text_pos = { x - dim.x / 2.0f, y - dim.y / 2.0f };
             DrawCircleV(pos, radius, wood);
-            DrawTextEx(label_font, label, text_pos, size, 0.0f, BLACK);
+            draw_label(label, pos, radius * 1.67f, BLACK);
         }
 
         letter++;
+    }
+}
+
+void moku_render_suggestions(const moku_grid* g, const moku_analysis* a) {
+    static const float limits[] = { 0.3f, 1.0f, 2.0f, 3.5f }; // points lost where the next color starts
+    static const Color colors[] = {
+        { 76, 195, 138, 255 }, { 166, 207, 75, 255 }, { 230, 196, 64, 255 }, { 240, 151, 58, 255 }, { 232, 102, 74, 255 }
+    };
+    float radius = g->cell * hint_frac;
+    for (int i = a->n_moves - 1; i >= 0; i--) {
+        const moku_suggestion* move = &a->moves[i];
+        if (move->point == MOKU_NO_POINT) {
+            continue;
+        }
+        int c = 0;
+        while (c < 4 && move->lost >= limits[c]) {
+            c++;
+        }
+        Vector2 pos = point_pos(g, move->point);
+        DrawCircleV(pos, radius, colors[c]);
+        if (i == 0) {
+            DrawRing(pos, radius, radius * 1.13f, 0.0f, 360.0f, 48, BLACK);
+        }
+
+        float percent = move->winrate * 100.0f;
+        float lost = roundf(move->lost * 10.0f) / 10.0f; // so a tiny loss is 0.0 and not -0.0
+        Vector2 top = { pos.x, pos.y - radius * 0.27f };
+        Vector2 bottom = { pos.x, pos.y + radius * 0.42f };
+        draw_label(TextFormat(percent < 99.95f ? "%.1f" : "%.0f", percent), top, radius * 0.72f, BLACK);
+        draw_label(TextFormat(lost < 10.0f ? "%.1f" : "%.0f", lost > 0.0f ? -lost : 0.0f), bottom, radius * 0.6f, BLACK);
+    }
+}
+
+void moku_render_line(const moku_grid* g, const moku_suggestion* move, int color) {
+    bool drawn[MOKU_BOARD_CELLS] = { false }; // a point can come up again after a capture; the first time counts
+    for (int i = 0; i < move->n_line; i++) {
+        int p = move->line[i];
+        if (p != MOKU_NO_POINT && !drawn[p]) {
+            drawn[p] = true;
+            Vector2 pos = point_pos(g, p);
+            draw_stone(pos, g->cell * stone_frac, color, 1.0f);
+            draw_label(TextFormat("%d", i + 1), pos, g->cell * 0.5f, (color == MOKU_BLACK) ? WHITE : BLACK);
+        }
+        color = moku_board_opponent(color);
+    }
+}
+
+// draws a square of side centered on the cell p
+static void draw_square(const moku_grid* g, int p, float side, Color color) {
+    Vector2 pos = point_pos(g, p);
+    DrawRectangleV((Vector2){ pos.x - side / 2.0f, pos.y - side / 2.0f }, (Vector2){ side, side }, color);
+}
+
+void moku_render_territory(const moku_grid* g, const moku_board* b, const moku_analysis* a) {
+    for (int p = 0; p < b->stride * b->stride; p++) {
+        if (b->cells[p] != MOKU_BORDER) {
+            draw_square(g, p, g->cell, Fade(a->owner[p] > 0.0f ? BLACK : WHITE, fabsf(a->owner[p]) * 0.5f));
+        }
+    }
+}
+
+void moku_render_dead(const moku_grid* g, const moku_board* b, const moku_analysis* a) {
+    for (int p = 0; p < b->stride * b->stride; p++) {
+        if (b->cells[p] == MOKU_BLACK && a->owner[p] < -0.5f) draw_square(g, p, g->cell * 0.4f, WHITE);
+        if (b->cells[p] == MOKU_WHITE && a->owner[p] > 0.5f) draw_square(g, p, g->cell * 0.4f, BLACK);
     }
 }
