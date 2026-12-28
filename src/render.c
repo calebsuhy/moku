@@ -147,7 +147,7 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     }
 }
 
-void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point) {
+void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point, bool bad) {
     if (g->n != b->n) {
         return;
     }
@@ -162,7 +162,7 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point)
             Vector2 center = { x, y };
             draw_stone(center, radius, color, 1.0f);
             if (p == last_point) {
-                Color ring = (color == MOKU_BLACK) ? WHITE : BLACK;
+                Color ring = bad ? MOKU_BAD : (color == MOKU_BLACK) ? WHITE : BLACK;
                 DrawRing(center, radius * 0.38f, radius * 0.5f, 0.0f, 360.0f, 36, ring);
             }
         }   
@@ -262,8 +262,8 @@ void moku_render_marks(const moku_grid* g, const moku_board* b, const moku_marks
 
 Color moku_render_loss_color(float lost) {
     static const float limits[] = { 0.3f, 1.0f, 2.0f, 3.5f }; // points lost where the next color starts
-    static const Color colors[] = {
-        { 76, 195, 138, 255 }, { 166, 207, 75, 255 }, { 230, 196, 64, 255 }, { 240, 151, 58, 255 }, { 232, 102, 74, 255 }
+    const Color colors[] = {
+        { 76, 195, 138, 255 }, { 166, 207, 75, 255 }, { 230, 196, 64, 255 }, { 240, 151, 58, 255 }, MOKU_BAD
     };
     int c = 0;
     while (c < 4 && lost >= limits[c]) {
@@ -333,14 +333,14 @@ void moku_render_dead(const moku_grid* g, const moku_board* b, const moku_analys
 void moku_render_score(const moku_grid* g, const moku_score* s) {
     const moku_board* b = &s->node->board;
     moku_board live = moku_score_live(s);
-    moku_render_stones(g, &live, MOKU_NO_POINT);
+    moku_render_stones(g, &live, MOKU_NO_POINT, false);
     for (int p = 0; p < b->stride * b->stride; p++) {
         if (s->dead[p]) moku_render_ghost(g, p, b->cells[p]);
         if (s->owner[p] != MOKU_EMPTY) draw_square(g, p, g->cell * 0.3f, (s->owner[p] == MOKU_BLACK) ? BLACK : WHITE);
     }
 }
 
-void moku_render_pass(const moku_grid* g, int color) {
+void moku_render_pass(const moku_grid* g, int color, bool bad) {
     // in the wood past the last line, which the labels leave free there
     float span = (float)(g->n - 1) * g->cell;
     float size = fmaxf(span * label_frac, label_min);
@@ -351,6 +351,6 @@ void moku_render_pass(const moku_grid* g, int color) {
     Vector2 center = { g->x0 + span / 2.0f, g->y0 + span + space * 0.58f };
     Rectangle badge = { center.x - width / 2.0f - size * 0.8f, center.y - size * 0.75f, width + size * 1.6f, size * 1.5f };
     DrawRectangleRounded(badge, 1.0f, 12, (color == MOKU_BLACK) ? BLACK : RAYWHITE);
-    DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, BLACK); // so a white one stands out from white stones
+    DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, bad ? MOKU_BAD : BLACK); // so a white one stands out from white stones
     DrawTextEx(label_font, text, (Vector2){ center.x - width / 2.0f, center.y - size / 2.0f }, size, 0.0f, (color == MOKU_BLACK) ? RAYWHITE : BLACK);
 }

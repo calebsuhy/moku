@@ -27,14 +27,17 @@ Color moku_render_loss_color(float lost);
 // draws the board, grid lines, star points, and, when coordinates is true, their labels for g
 void moku_render_board(const moku_grid* g, bool coordinates);
 
-// draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT; g and b must have the same n
-void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point);
+#define MOKU_BAD (Color){ 232, 102, 74, 255 } // for bad moves
+
+// draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT, which is red for a bad move; g and b must
+// have the same n
+void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point, bool bad);
 
 // draws the stones with the dead ones see-through, and a small square on each point that is someone's
 void moku_render_score(const moku_grid* g, const moku_score* s);
 
-// says under the grid that color passed
-void moku_render_pass(const moku_grid* g, int color);
+// says under the grid that color passed, with a red outline when that was a bad move
+void moku_render_pass(const moku_grid* g, int color, bool bad);
 
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);

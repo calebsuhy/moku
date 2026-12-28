@@ -205,7 +205,8 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
         for (int c = from; c <= to; c++) {
             const moku_node* node = l->nodes[chain->start + c - chain->col];
             Vector2 center = { origin.x + (float)c * node_size, y };
-            if (node == t->cursor) DrawCircleV(center, 9.5f, MOKU_ACCENT);
+            if (node == t->cursor) DrawCircleV(center, 10.5f, MOKU_ACCENT);
+            if (moku_tree_prop(node, "BM") != NULL) DrawCircleV(center, 8.5f, MOKU_BAD);
             if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
                 // a pass is a small square, since there is no stone
                 DrawRectangleV((Vector2){ center.x - 5.0f, center.y - 5.0f }, (Vector2){ 10.0f, 10.0f }, MOKU_MUTED);

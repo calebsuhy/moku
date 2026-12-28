@@ -60,7 +60,7 @@ Undo takes back moves, stones, marks, and changes to variations. It leaves comme
 
 The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation. When both players pass, the game is counted.
 
-With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it. The move is marked as a bad one in the game either way.
+With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it. Either way, the move is marked as a bad one in the game, with a red ring on the board and in the tree.
 
 To play at a rank from 20 kyu to 9 dan, KataGo needs a second network that has learned from games between people. It is a download of 99 MB, which goes next to moku's settings. On a Mac:
 
