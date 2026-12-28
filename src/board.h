@@ -47,4 +47,8 @@ bool moku_board_legal(const moku_board* b, int color, int p);
 // the side to move passes: clears the ko point and gives the move to the opponent
 void moku_board_pass(moku_board* b);
 
+// puts color, or MOKU_EMPTY, on the cell p, replacing what was there, and clears the ko point; nothing is captured
+// and the turn does not change; p must be on the board
+void moku_board_set(moku_board* b, int p, int color);
+
 #endif

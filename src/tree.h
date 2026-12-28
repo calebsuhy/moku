@@ -8,15 +8,31 @@
 #include "board.h"
 
 typedef struct moku_node moku_node;
+typedef struct moku_prop moku_prop;
+typedef struct moku_value moku_value;
 
-// one move and the position after it; the root holds the starting position and no move
+// one bracketed value of a property
+struct moku_value {
+    moku_value* next;
+    const char* text; // exactly as in the file, without the brackets
+};
+
+// a property read from a file, such as C (a comment) or PB (black's name)
+struct moku_prop {
+    moku_prop* next;
+    const char* id;
+    moku_value* values; // at least one
+};
+
+// one step of a game and the position after it; the root holds the starting position
 struct moku_node {
     moku_node* parent;       // the move before, or NULL for the root
     moku_node* first_child;  // the main continuation, or NULL at the end of a line
     moku_node* next_sibling; // the next alternative to this move, or NULL for the last one
-    int color;               // who moved: MOKU_BLACK or MOKU_WHITE, or MOKU_EMPTY for the root
-    int point;               // cell played, or MOKU_NO_POINT for a pass and for the root
+    int color;               // who moved: MOKU_BLACK or MOKU_WHITE, or MOKU_EMPTY for a node without a move
+    int point;               // cell played, or MOKU_NO_POINT for a pass and for a node without a move
     moku_board board;        // the position after the move
+    moku_prop* props;        // everything else the file said about this node, or NULL
 };
 
 // a game with all its variations, and the node on screen
@@ -56,7 +72,14 @@ void moku_tree_start(moku_tree* t);
 // moves the cursor to the end of its line, following first children
 void moku_tree_end(moku_tree* t);
 
-// moves from the root to the cursor, passes included; 0 at the root
+// adds a last child under the cursor and moves the cursor to it, without checking any rules; color is MOKU_EMPTY and
+// point is MOKU_NO_POINT for a node without a move; returns false and changes nothing when out of memory
+bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* after);
+
+// the property of node with this id, or NULL
+moku_prop* moku_tree_prop(const moku_node* node, const char* id);
+
+// moves from the root to the cursor, passes included; nodes without a move do not count
 int moku_tree_depth(const moku_tree* t);
 
 // passes in a row that end at the cursor; 0 when the last move was a stone

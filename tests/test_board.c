@@ -354,6 +354,40 @@ static int test_legal_is_read_only(void) {
     mu_end();
 }
 
+// --- setting cells ---
+static int test_set(void) {
+    mu_start();
+    moku_board played;
+    moku_board_init(&played, 5);
+    moku_board_play(&played, MOKU_BLACK, at(&played, 1, 1));
+    moku_board_play(&played, MOKU_WHITE, at(&played, 3, 3));
+
+    moku_board b;
+    moku_board_init(&b, 5);
+    moku_board_set(&b, at(&b, 1, 1), MOKU_BLACK);
+    moku_board_set(&b, at(&b, 3, 3), MOKU_WHITE);
+    mu_check(b.hash == played.hash); // the same stones, however they got there
+    mu_check(b.to_move == MOKU_BLACK);
+
+    moku_board_set(&b, at(&b, 1, 1), MOKU_WHITE); // replace a stone
+    mu_check(b.cells[at(&b, 1, 1)] == MOKU_WHITE);
+    moku_board_set(&b, at(&b, 1, 1), MOKU_EMPTY);
+    moku_board_set(&b, at(&b, 1, 1), MOKU_EMPTY); // clearing an empty point changes nothing
+    moku_board_set(&b, at(&b, 3, 3), MOKU_EMPTY);
+    mu_check(b.cells[at(&b, 1, 1)] == MOKU_EMPTY && b.hash == 0);
+
+    // no liberties, but setting never captures
+    moku_board_set(&b, at(&b, 0, 0), MOKU_WHITE);
+    moku_board_set(&b, at(&b, 1, 0), MOKU_BLACK);
+    moku_board_set(&b, at(&b, 0, 1), MOKU_BLACK);
+    mu_check(b.cells[at(&b, 0, 0)] == MOKU_WHITE && b.captures[MOKU_BLACK] == 0);
+
+    b.ko_point = at(&b, 4, 4);
+    moku_board_set(&b, at(&b, 2, 2), MOKU_BLACK);
+    mu_check(b.ko_point == MOKU_NO_POINT);
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_init);
@@ -368,5 +402,6 @@ int main(void) {
     failed += mu_run(test_pass_clears_ko);
     failed += mu_run(test_snapback);
     failed += mu_run(test_legal_is_read_only);
+    failed += mu_run(test_set);
     return failed != 0;
 }

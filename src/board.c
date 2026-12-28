@@ -168,3 +168,17 @@ void moku_board_pass(moku_board* b) {
     b->to_move = moku_board_opponent(b->to_move);
 }
 
+void moku_board_set(moku_board* b, int p, int color) {
+    int prev_color = b->cells[p];
+
+    // remove old stone's hash
+    if (prev_color == MOKU_BLACK || prev_color == MOKU_WHITE) {
+        b->hash ^= zkey(p, prev_color);
+    }
+
+    b->cells[p] = color;
+    if (color == MOKU_BLACK || color == MOKU_WHITE) {
+        b->hash ^= zkey(p, color);
+    }
+    b->ko_point = MOKU_NO_POINT;
+}

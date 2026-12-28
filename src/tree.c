@@ -1,38 +1,7 @@
 #include "tree.h"
 #include "board.h"
 #include "arena.h"
-
-// adds a last child under the cursor and moves the cursor to it
-static bool add_child(moku_tree* t, int color, int point, const moku_board* after) {
-    moku_node* child = moku_arena_push(&t->arena, sizeof(*child));
-    if (child == NULL) {
-        return false;
-    }
-
-    child->parent = t->cursor;
-    child->first_child = NULL;
-    child->next_sibling = NULL;
-    child->color = color;
-    child->point = point;
-    child->board = *after;
-
-    moku_node* parent = t->cursor;
-    if (parent->first_child == NULL) {
-        parent->first_child = child;
-    }
-    else {
-        moku_node* last = parent->first_child;
-        while (last->next_sibling != NULL) {
-            last = last->next_sibling;
-        }
-
-        last->next_sibling = child;
-    }
-
-    t->cursor = child;
-
-    return true;
-}
+#include <string.h>
 
 // the child of node with this move, or NULL
 static moku_node* find_child(const moku_node* node, int color, int point) {
@@ -86,8 +55,10 @@ int moku_tree_depth(const moku_tree* t) {
     int counter = 0;
     moku_node* pointer = t->cursor;
     while (pointer->parent != NULL) {
+        if (pointer->color != MOKU_EMPTY) {
+            counter++;
+        }
         pointer = pointer->parent;
-        counter++;
     }
 
     return counter;
@@ -96,7 +67,7 @@ int moku_tree_depth(const moku_tree* t) {
 int moku_tree_passes(const moku_tree* t) {
     int passes = 0;
     moku_node* pointer = t->cursor;
-    while (pointer->parent != NULL && pointer->point == MOKU_NO_POINT) {
+    while (pointer->point == MOKU_NO_POINT && pointer->color != MOKU_EMPTY) {
         pointer = pointer->parent;
         passes++;
     }
@@ -120,7 +91,7 @@ bool moku_tree_play(moku_tree* t, int color, int p) {
         return false;
     }
         
-    return add_child(t, color, p, &b);
+    return moku_tree_append(t, color, p, &b);
 }
 
 bool moku_tree_back(moku_tree* t) {
@@ -195,5 +166,46 @@ bool moku_tree_pass(moku_tree* t) {
     moku_board b = t->cursor->board;
     moku_board_pass(&b);
 
-    return add_child(t, color, MOKU_NO_POINT, &b);
+    return moku_tree_append(t, color, MOKU_NO_POINT, &b);
+}
+
+bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* after) {
+    moku_node* child = moku_arena_push(&t->arena, sizeof(*child));
+    if (child == NULL) {
+        return false;
+    }
+
+    child->parent = t->cursor;
+    child->first_child = NULL;
+    child->next_sibling = NULL;
+    child->color = color;
+    child->point = point;
+    child->board = *after;
+
+    moku_node* parent = t->cursor;
+    if (parent->first_child == NULL) {
+        parent->first_child = child;
+    }
+    else {
+        moku_node* last = parent->first_child;
+        while (last->next_sibling != NULL) {
+            last = last->next_sibling;
+        }
+
+        last->next_sibling = child;
+    }
+
+    t->cursor = child;
+
+    return true;
+}
+
+moku_prop* moku_tree_prop(const moku_node* node, const char* id) {
+    for (moku_prop* prop = node->props; prop != NULL; prop = prop->next) {
+        if (strcmp(id, prop->id) == 0) {
+            return prop;
+        }
+    }
+
+    return NULL;
 }

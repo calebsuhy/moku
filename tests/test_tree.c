@@ -238,6 +238,52 @@ static int test_long_game(void) {
     mu_end();
 }
 
+// --- nodes without a move ---
+static int test_append(void) {
+    mu_start();
+    moku_tree t;
+    moku_tree_init(&t, 5);
+    play(&t, 1, 1);
+    moku_tree_pass(&t);
+    moku_node* pass = t.cursor;
+    moku_board b = pass->board;
+    moku_board_set(&b, at(&t, 3, 3), MOKU_WHITE);
+    mu_check(moku_tree_append(&t, MOKU_EMPTY, MOKU_NO_POINT, &b));
+    mu_check(t.cursor == pass->first_child && t.cursor->parent == pass);
+    mu_check(t.cursor->color == MOKU_EMPTY && t.cursor->props == NULL);
+    mu_check(t.cursor->board.cells[at(&t, 3, 3)] == MOKU_WHITE);
+    mu_check(pass->board.cells[at(&t, 3, 3)] == MOKU_EMPTY); // the node before keeps its own position
+    mu_check(moku_tree_depth(&t) == 2);                      // two moves; the setup node is not one
+    mu_check(moku_tree_passes(&t) == 0);
+
+    moku_tree_pass(&t);
+    mu_check(moku_tree_passes(&t) == 1 && moku_tree_depth(&t) == 3);
+
+    t.cursor = pass; // appending never reuses a child, even an identical one
+    mu_check(moku_tree_append(&t, MOKU_EMPTY, MOKU_NO_POINT, &b));
+    mu_check(t.cursor == pass->first_child->next_sibling);
+    moku_tree_free(&t);
+    mu_end();
+}
+
+// --- properties ---
+static int test_prop(void) {
+    mu_start();
+    moku_tree t;
+    moku_tree_init(&t, 5);
+    mu_check(moku_tree_prop(t.root, "C") == NULL);
+    moku_value hello = { .text = "hello" };
+    moku_value name = { .text = "Shusaku" };
+    moku_prop comment = { .id = "C", .values = &hello };
+    moku_prop black = { .next = &comment, .id = "PB", .values = &name };
+    t.root->props = &black;
+    mu_check(moku_tree_prop(t.root, "PB") == &black);
+    mu_check(moku_tree_prop(t.root, "C") == &comment);
+    mu_check(moku_tree_prop(t.root, "P") == NULL); // the whole id has to match
+    moku_tree_free(&t);
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_init);
@@ -250,5 +296,7 @@ int main(void) {
     failed += mu_run(test_superko);
     failed += mu_run(test_transposition);
     failed += mu_run(test_long_game);
+    failed += mu_run(test_append);
+    failed += mu_run(test_prop);
     return failed != 0;
 }
