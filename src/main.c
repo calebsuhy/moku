@@ -48,10 +48,11 @@ typedef struct app {
     int seen_messages;
     double message_until;    // when the last message goes away
 
-    const moku_node* shown;  // the position on screen in the last frame
-    double reached;          // when it got there
-    double lands;            // when the stone that was just played is heard, or 0
-    bool moving;             // whether it got there by one move from the position before, which is shown for a moment
+    const moku_node* shown;   // the position on screen in the last frame
+    double reached;           // when it got there
+    bool moving;              // whether it got there by one move from the position before, which is shown for a moment
+    double lands;             // when the stone that was just played is heard, or 0
+    const moku_node* resumed; // two passes that didn't end the game after all
 
     // this frame
     bool blocked;            // whether a window is in front
@@ -172,6 +173,7 @@ static bool update_files(app* m) {
         m->tree = loaded;
         moku_font_need_all(&m->tree);
         m->shown = NULL; // it is gone
+        m->resumed = NULL;
         m->play = (moku_play){ 0 };
         if (action == MOKU_NEW && m->starting) start_game(m, true);
     }
@@ -187,8 +189,28 @@ static bool update_files(app* m) {
     return action != MOKU_QUIT;
 }
 
+// seconds since the last move was made, or a long time when it isn't to be seen moving
+static float time_moving(app* m) {
+    const moku_node* node = m->tree.cursor;
+    double now = GetTime();
+    if (node != m->shown) {
+        bool held = now - m->reached < 0.15; // an arrow key, which goes through many moves quickly
+        m->moving = m->settings.animate && !held && node->parent != NULL && node->parent == m->shown;
+        m->shown = node;
+        m->reached = now;
+    }
+
+    return m->moving ? (float)(now - m->reached) : 1e9f;
+}
+
+// whether both players have passed
+static bool game_over(const app* m) {
+    return moku_tree_passes(&m->tree) >= 2 && m->resumed != m->tree.cursor;
+}
+
 static void start_count(app* m) {
     if (m->score.node != m->tree.cursor) moku_score_start(&m->score, &m->tree);
+    m->resumed = NULL;
     m->panel.tab = MOKU_TAB_ANALYZE; // the count takes its place
 }
 
@@ -277,7 +299,9 @@ static void read_mouse(app* m) {
     }
     m->p = moku_board_point(&t->cursor->board, col, row);
     if (m->score.node != NULL) {
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) moku_score_switch(&m->score, m->p);
+        if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
+        if (game_over(m) && time_moving(m) < MOKU_END) m->moving = false; // the count isn't on the board yet, so show it now
+        else moku_score_switch(&m->score, m->p);
         return;
     }
     int to_move = t->cursor->board.to_move;
@@ -296,20 +320,6 @@ static void read_mouse(app* m) {
     }
 }
 
-// seconds since the last move was made, or a long time when it isn't to be seen moving
-static float time_moving(app* m) {
-    const moku_node* node = m->tree.cursor;
-    double now = GetTime();
-    if (node != m->shown) {
-        bool held = now - m->reached < 0.15; // an arrow key, which goes through many moves quickly
-        m->moving = m->settings.animate && !held && node->parent != NULL && node->parent == m->shown;
-        m->shown = node;
-        m->reached = now;
-    }
-
-    return m->moving ? (float)(now - m->reached) : 1e9f;
-}
-
 // the board and everything on it; a may be NULL
 static void draw_board(const app* m, const moku_analysis* a, float since) {
     const moku_node* node = m->tree.cursor;
@@ -322,17 +332,19 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
     }
 
     moku_render_board(&m->grid, view->coordinates);
-    if (m->score.node != NULL) {
+    bool ending = game_over(m) && since < MOKU_END; // which says so before it shows the count
+    if (m->score.node != NULL && !ending) {
         moku_render_score(&m->grid, &m->score);
         return;
     }
-    if (a != NULL && view->territory) moku_render_territory(&m->grid, b, a);
+    if (a != NULL && view->territory && !ending) moku_render_territory(&m->grid, b, a);
     moku_marks marks;
     moku_marks_read(&marks, node);
     int last = node->point; // its ring gives way to a mark on the same stone
     if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
     bool bad = moku_tree_prop(node, "BM") != NULL;
     moku_render_stones(&m->grid, b, (since < MOKU_DROP + MOKU_LIFT) ? &node->parent->board : NULL, since, last, bad);
+    if (ending) return;
     if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
     if (hints != NULL && hints->n_moves > 0 && m->play.look != MOKU_LOOK_NONE) {
         moku_render_line(&m->grid, &hints->moves[0], b->to_move);
@@ -359,8 +371,9 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
 // a pass, over everything else on the board since it starts out large
 static void draw_pass(const app* m, float since) {
     const moku_node* node = m->tree.cursor;
-    if (m->score.node == NULL && node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
-        moku_render_pass(&m->grid, node->color, moku_tree_prop(node, "BM") != NULL, since);
+    bool over = game_over(m);
+    if ((m->score.node == NULL || over) && node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
+        moku_render_pass(&m->grid, node->color, over, moku_tree_prop(node, "BM") != NULL, since);
     }
 }
 
@@ -445,6 +458,7 @@ static void follow_up(app* m) {
     if (m->panel.accept && m->score.node != NULL) moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
     if (m->play.over && (m->panel.accept || m->panel.resume)) m->panel.tab = MOKU_TAB_PLAY;
     if (m->play.over && m->panel.resume) moku_play_resume(&m->play, &m->tree);
+    if (m->panel.resume) m->resumed = m->tree.cursor;
     if (m->panel.accept || m->panel.resume) m->score.node = NULL;
     m->panel.accept = false;
     m->panel.resume = false;

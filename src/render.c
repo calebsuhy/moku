@@ -329,28 +329,30 @@ void moku_render_score(const moku_grid* g, const moku_score* s) {
     }
 }
 
-void moku_render_pass(const moku_grid* g, int color, bool bad, float since) {
+void moku_render_pass(const moku_grid* g, int color, bool over, bool bad, float since) {
     // in the wood past the lowest stones, which the labels leave free there
     float span = (float)(g->n - 1) * g->cell;
     float strip = label_size_of(g) * strip_frac;
-    float t = fminf(fmaxf(since - MOKU_HOLD, 0.0f) / MOKU_SHRINK, 1.0f);
+    float t = fminf(fmaxf(since - (over ? MOKU_END : MOKU_HOLD), 0.0f) / MOKU_SHRINK, 1.0f);
     float large = (1.0f - t) * (1.0f - t);
     float size = strip * 0.5f * (1.0f + 1.2f * large) * (0.8f + 0.2f * fminf(since / 0.08f, 1.0f));
-    const char* text = (color == MOKU_BLACK) ? "Black passed" : "White passed";
+    const char* text = over ? "Game over, both players passed" : (color == MOKU_BLACK) ? "Black passed" : "White passed";
     float width = MeasureTextEx(moku_font(), text, size, 0.0f).x;
     float middle = g->y0 + span / 2.0f;
     float edge = g->y0 + span + g->cell * stone_frac + strip * 0.5f;
     Vector2 center = { g->x0 + span / 2.0f, edge + (middle - edge) * large };
 
-    // a stone and the text, in a box like the ones around the board
+    // a stone and the text, in a box like the ones around the board; both stones at the end
     float stone = size * 0.5f;
-    Rectangle box = { center.x - width / 2.0f - size * 1.35f, center.y - size * 0.85f, width + size * 2.7f, size * 1.7f };
+    float second = over ? size * 0.7f : 0.0f;
+    Rectangle box = { center.x - (width + second) / 2.0f - size * 1.35f, center.y - size * 0.85f, width + second + size * 2.7f, size * 1.7f };
     for (int i = 1; i <= 6; i++) {
         float grow = size * 0.1f * (float)i;
         DrawRectangleRounded((Rectangle){ box.x - grow, box.y - grow + size * 0.2f, box.width + 2.0f * grow, box.height + 2.0f * grow }, 1.0f, 12, Fade(BLACK, 0.03f + 0.04f * large));
     }
     DrawRectangleRounded(box, 1.0f, 12, MOKU_CARD);
     DrawRectangleRoundedLinesEx(box, 1.0f, 12, bad ? 2.0f : 1.0f, bad ? MOKU_BAD : MOKU_EDGE);
-    moku_ui_stone((Vector2){ box.x + size * 0.45f + stone, center.y }, stone, color);
-    DrawTextEx(moku_font(), text, (Vector2){ box.x + size * 1.85f, center.y - size / 2.0f }, size, 0.0f, MOKU_TEXT);
+    moku_ui_stone((Vector2){ box.x + size * 0.45f + stone, center.y }, stone, over ? MOKU_BLACK : color);
+    if (over) moku_ui_stone((Vector2){ box.x + size * 0.45f + stone + second, center.y }, stone, MOKU_WHITE);
+    DrawTextEx(moku_font(), text, (Vector2){ box.x + second + size * 1.85f, center.y - size / 2.0f }, size, 0.0f, MOKU_TEXT);
 }

@@ -529,7 +529,8 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const cha
     GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 26.0f }, "Estimate;Final", &kind);
     s->final = kind == 1;
     y += 34.0f;
-    moku_ui_title(moku_score_result(s), x, y, width, 20.0f, MOKU_ACCENT);
+    bool over = s->final && moku_tree_passes(t) >= 2;
+    moku_ui_title(TextFormat(over ? "Game over: %s" : "%s", moku_score_result(s)), x, y, width, 20.0f, MOKU_ACCENT);
     moku_ui_text_right("Black", x + width * 0.7f, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
     moku_ui_text_right("White", x + width, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
     y += 28.0f;

@@ -58,7 +58,7 @@ Undo takes back moves, stones, marks, and changes to variations. It leaves comme
 
 ## Playing against KataGo
 
-The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation. When both players pass, the game is counted.
+The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation. When both players pass, moku says that the game is over, and counts it.
 
 With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it. Either way, the move is marked as a bad one in the game, with a red ring on the board and in the tree.
 

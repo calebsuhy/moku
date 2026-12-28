@@ -27,6 +27,7 @@ void moku_render_board(const moku_grid* g, bool coordinates);
 #define MOKU_DROP 0.09f   // a stone that was just played, until it lands
 #define MOKU_LIFT 0.2f    // the stones it captured, after that
 #define MOKU_HOLD 0.45f   // a pass, in the middle of the board
+#define MOKU_END 1.3f     // the end of the game, in the same place
 #define MOKU_SHRINK 0.2f  // and on its way to the edge
 
 // draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT, which is red for a bad move; before is
@@ -36,9 +37,9 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_boar
 // draws the stones with the dead ones see-through, and a small square on each point that is someone's
 void moku_render_score(const moku_grid* g, const moku_score* s);
 
-// says under the grid that color passed, with a red outline when that was a bad move; that was since seconds ago, and at
-// first it is large
-void moku_render_pass(const moku_grid* g, int color, bool bad, float since);
+// says under the grid that color passed, or that the game is over, with a red outline when that was a bad move; that was
+// since seconds ago, and at first it is large
+void moku_render_pass(const moku_grid* g, int color, bool over, bool bad, float since);
 
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);
