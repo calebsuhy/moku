@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c`, `render.c`, and `panel.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel.c`, and `menu.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -9,12 +9,18 @@ Each module knows about one thing, and only `main.c`, `render.c`, and `panel.c` 
 | `arena` | hands out memory that is all freed at once | |
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
 | `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
-| `engine` | runs KataGo and trades lines of text with it | |
+| `process` | runs another program with pipes to its input and from its output | |
+| `engine` | runs KataGo and trades lines of text with it | `process` |
 | `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `tree`, `board`, `grid` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `render` | draws the board, stones, analysis, and status line | `grid`, `board`, `tree`, `analysis` |
-| `panel` | draws the panel beside the board and handles what is done in it | `render`, `layout`, `edit`, `analysis`, `sgf`, `tree`, `board`, `grid` |
+| `dialog` | the system's window for choosing a file, written once per system | `process` |
+| `settings` | what moku remembers between runs, and new games | `sgf`, `tree` |
+| `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
+| `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit` |
+| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `layout`, `edit`, `analysis`, `settings`, `sgf`, `tree`, `board`, `grid` |
+| `menu` | draws the bar at the top, the question about saving, and the settings | `ui`, `files`, `settings`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
 ## The game tree
@@ -28,6 +34,14 @@ Nodes come from the tree's arena. Nothing in a game is freed on its own, so clos
 The reader is a recursive descent parser with one function per grammar rule. A node keeps every property from the file as plain text, including the ones moku has no use for, so saving a game loses nothing.
 
 Files are read leniently, since real ones break the rules. The moves in a file are played even if they break the ko rule, and are only refused when they are off the board or suicide. A node that adds or removes stones and also has a move becomes two nodes, so every node is one or the other.
+
+## Opening and saving
+
+`files` holds one action that waits, such as closing, until the question about unsaved changes is answered and any file is chosen. It never touches the game on screen itself. It hands a new tree to `main`, which is the only place where the old one is freed, after KataGo and the panel have let go of it.
+
+On a Mac, the file window is the system's own and holds up everything else until it closes, which is why it is only opened between frames. On Linux another program shows it, and moku keeps running.
+
+Games and settings are both written to a new file that then replaces the old one, so a crash never leaves half a file.
 
 ## KataGo
 

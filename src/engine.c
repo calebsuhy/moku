@@ -1,24 +1,17 @@
-#define _XOPEN_SOURCE 700 // for the posix functions below
+#define _XOPEN_SOURCE 700 // for glob
 #include "engine.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <glob.h>
-#include <signal.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #define RECEIVE_LIMIT ((size_t)4 * 1024 * 1024) // longest line kept; an ordinary reply is under 100 kB
 #define QUEUE_LIMIT ((size_t)1024 * 1024)
 #define POLL_LIMIT ((size_t)1024 * 1024) // most bytes read per poll, so a flood can't hold up a frame
 #define QUIT_MS 1000 // how long katago gets to quit before it is killed
-
-extern char** environ; // no header declares it
 
 // finds a homebrew file, writing its path to out; pattern may hold a *, and the last match wins
 static const char* find(char out[1024], const char* pattern) {
@@ -40,76 +33,6 @@ static const char* find(char out[1024], const char* pattern) {
     }
 
     return NULL;
-}
-
-// opens a pipe that katago does not inherit; otherwise it would hold its own input open and never see it close
-static bool open_pipe(int ends[2]) {
-    if (pipe(ends) != 0) {
-        return false;
-    }
-    fcntl(ends[0], F_SETFD, FD_CLOEXEC);
-    fcntl(ends[1], F_SETFD, FD_CLOEXEC);
-
-    return true;
-}
-
-// runs args with in and out as its stdin and stdout; returns 0 or an error number
-static int spawn(pid_t* pid, const char** args, int in, int out) {
-    posix_spawn_file_actions_t files;
-    int error = posix_spawn_file_actions_init(&files);
-    if (error != 0) {
-        return error;
-    }
-    posix_spawnattr_t attr;
-    error = posix_spawnattr_init(&attr);
-    if (error != 0) {
-        posix_spawn_file_actions_destroy(&files);
-        return error;
-    }
-
-    // moku ignores SIGPIPE, and katago would inherit that
-    sigset_t signals;
-    sigemptyset(&signals);
-    sigaddset(&signals, SIGPIPE);
-    posix_spawnattr_setsigdefault(&attr, &signals);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGDEF);
-
-    error = posix_spawn_file_actions_adddup2(&files, in, STDIN_FILENO);
-    if (error == 0) {
-        error = posix_spawn_file_actions_adddup2(&files, out, STDOUT_FILENO);
-    }
-    if (error == 0) {
-        error = posix_spawnp(pid, args[0], &files, &attr, (char* const*)args, environ);
-    }
-    posix_spawnattr_destroy(&attr);
-    posix_spawn_file_actions_destroy(&files);
-
-    return error;
-}
-
-// milliseconds since some fixed time
-static long now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-
-    return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
-// closes the pipes, which tells katago to quit, and kills it if it is still running after ms milliseconds
-static void end_process(moku_engine* e, int ms) {
-    close(e->to);
-    close(e->from);
-    long end = now_ms() + ms; // counting the sleeps instead would take too long, since a mac stretches them
-    while (waitpid(e->pid, NULL, WNOHANG) == 0) {
-        if (now_ms() >= end) {
-            kill(e->pid, SIGKILL);
-            waitpid(e->pid, NULL, 0);
-            break;
-        }
-        nanosleep(&(struct timespec){ .tv_nsec = 1000000 }, NULL);
-    }
-    e->pid = 0;
-    e->state = MOKU_ENGINE_STOPPED;
 }
 
 void moku_engine_start(moku_engine* e, const moku_engine_paths* paths) {
@@ -138,51 +61,29 @@ void moku_engine_start(moku_engine* e, const moku_engine_paths* paths) {
     }
     e->queue = e->received + RECEIVE_LIMIT;
 
-    int to[2];
-    int from[2];
-    if (!open_pipe(to)) {
-        return;
-    }
-    if (!open_pipe(from)) {
-        close(to[0]);
-        close(to[1]);
-        return;
-    }
-    int error = spawn(&e->pid, args, to[0], from[1]);
-    close(to[0]);
-    close(from[1]);
-    if (error != 0) {
-        close(to[1]);
-        close(from[0]);
-        e->pid = 0;
+    if (!moku_process_start(&e->process, args)) {
         e->state = MOKU_ENGINE_MISSING;
         return;
     }
-
-    signal(SIGPIPE, SIG_IGN); // writing to a katago that quit is an error to handle, not a reason to die
-    fcntl(to[1], F_SETFL, O_NONBLOCK);
-    fcntl(from[0], F_SETFL, O_NONBLOCK);
-    e->to = to[1];
-    e->from = from[0];
     e->state = MOKU_ENGINE_STARTING;
     moku_engine_send(e, "{\"id\":\"moku\",\"action\":\"query_version\"}"); // answered once the network has loaded
 }
 
 void moku_engine_stop(moku_engine* e) {
-    if (e->pid != 0) {
-        end_process(e, QUIT_MS);
+    if (e->process.pid != 0) {
+        moku_process_end(&e->process, QUIT_MS);
     }
     free(e->received); // the queue is part of the same block
     *e = (moku_engine){ 0 };
 }
 
 void moku_engine_poll(moku_engine* e) {
-    if (e->pid == 0) {
+    if (e->process.pid == 0) {
         return;
     }
 
     if (e->n_queue > 0) {
-        ssize_t sent = write(e->to, e->queue, e->n_queue);
+        ssize_t sent = write(e->process.to, e->queue, e->n_queue);
         if (sent > 0) {
             e->n_queue -= (size_t)sent;
             memmove(e->queue, e->queue + sent, e->n_queue);
@@ -196,12 +97,13 @@ void moku_engine_poll(moku_engine* e) {
 
     size_t total = 0;
     while (total < POLL_LIMIT && e->n_received < RECEIVE_LIMIT) {
-        ssize_t got = read(e->from, e->received + e->n_received, RECEIVE_LIMIT - e->n_received);
+        ssize_t got = read(e->process.from, e->received + e->n_received, RECEIVE_LIMIT - e->n_received);
         if (got < 0 && (errno == EAGAIN || errno == EINTR)) {
             break; // nothing more for now
         }
         if (got <= 0) {
-            end_process(e, 0); // it closed its output, so it quit or is no use
+            moku_process_end(&e->process, 0); // it closed its output, so it quit or is no use
+            e->state = MOKU_ENGINE_STOPPED;
             break;
         }
         e->n_received += (size_t)got;
@@ -211,7 +113,7 @@ void moku_engine_poll(moku_engine* e) {
 
 bool moku_engine_send(moku_engine* e, const char* line) {
     size_t length = strlen(line);
-    if (e->pid == 0 || length >= QUEUE_LIMIT - e->n_queue) {
+    if (e->process.pid == 0 || length >= QUEUE_LIMIT - e->n_queue) {
         return false;
     }
     memcpy(e->queue + e->n_queue, line, length);

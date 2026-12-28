@@ -35,8 +35,8 @@ void moku_render_ghost(const moku_grid* g, int col, int row, int color);
 float moku_render_status_height(void);
 
 // draws the move number, whose turn it is (or "Game over" when over is true), both capture counts, and what katago is
-// doing on one line at the top of the window, made smaller when it doesn't fit
-void moku_render_status(const moku_board* b, int move, bool over, const char* katago);
+// doing on one line starting at y, made smaller when it doesn't fit
+void moku_render_status(const moku_board* b, int move, bool over, const char* katago, float y);
 
 // draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn, and
 // letters move to a corner of the suggestions in a, which may be NULL

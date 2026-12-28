@@ -33,13 +33,15 @@ struct moku_analysis {
     moku_suggestion moves[MOKU_SUGGESTIONS_MAX]; // best first
 };
 
-// keeps katago working on the position on screen; start with { .on = true }
+// keeps katago working on the position on screen; start with { .on = true, .visits = 1000 }
 typedef struct moku_analyst {
     bool on;
+    int visits;            // when katago stops thinking about a position
     moku_node* node;       // the position katago was asked about, or NULL
     bool running;          // whether it is still working on it
     bool refused;          // whether it said it can't
     int id;                // of the last question
+    int asked;             // visits it asked for
     const moku_node* seen; // the position on screen
     double since;          // when it got there, in seconds
 } moku_analyst;
@@ -57,7 +59,7 @@ const char* moku_analysis_rules(const moku_node* root);
 double moku_analysis_komi(const moku_node* root);
 
 // the question for katago about node, which the caller frees, or NULL when out of memory
-char* moku_analysis_question(const moku_node* node, int id);
+char* moku_analysis_question(const moku_node* node, int id, int visits);
 
 // reads an answer about the position b; false when anything needed is missing or makes no sense
 bool moku_analysis_read(moku_analysis* out, const moku_board* b, const char* text);

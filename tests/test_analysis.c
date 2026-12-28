@@ -33,7 +33,7 @@ static moku_tree parsed(const char* text) {
 // whether the question about the end of this game contains part, and is valid
 static bool asks(const char* game, const char* part) {
     moku_tree t = parsed(game);
-    char* question = moku_analysis_question(t.cursor, 7);
+    char* question = moku_analysis_question(t.cursor, 7, 1000);
     cJSON* json = cJSON_Parse(question);
     bool ok = json != NULL && strstr(question, part) != NULL;
     if (!ok) printf("%s\n", question);
@@ -47,7 +47,7 @@ static bool near(float a, float b) { return fabsf(a - b) < 1e-4f; }
 
 // an engine without a program behind it; the test reads what is queued and writes what is received
 static moku_engine fake_engine(void) {
-    moku_engine e = { .state = MOKU_ENGINE_READY, .pid = 1 };
+    moku_engine e = { .state = MOKU_ENGINE_READY, .process.pid = 1 };
     e.received = malloc(5 * MB);
     e.queue = e.received + 4 * MB;
     return e;
@@ -98,7 +98,7 @@ static int test_long_game(void) {
     mu_start();
     moku_tree t = parsed("(;SZ[2])");
     for (int i = 0; i < 5000; i++) moku_tree_pass(&t);
-    char* question = moku_analysis_question(t.cursor, 1);
+    char* question = moku_analysis_question(t.cursor, 1, 1000);
     cJSON* json = cJSON_Parse(question);
     mu_check(cJSON_GetArraySize(cJSON_GetObjectItem(json, "moves")) == 5000);
     cJSON_Delete(json);
@@ -253,7 +253,7 @@ static int test_ask(void) {
     moku_tree t = parsed("(;SZ[3];B[aa];W[bb];B[cc])");
     moku_tree_start(&t);
     moku_engine e = fake_engine();
-    moku_analyst a = { .on = true };
+    moku_analyst a = { .on = true, .visits = 900 };
 
     // nothing is asked until the position has been on screen for a moment
     moku_analyst_update(&a, &e, &t, 10.0);
@@ -294,6 +294,19 @@ static int test_ask(void) {
     say(&e, "{\"id\":\"3\",\"isDuringSearch\":false,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":999}," OWNER "}");
     moku_analyst_update(&a, &e, &t, 12.4);
     mu_check(t.root->analysis->visits == 999 && t.root->analysis->done);
+
+    // a higher limit asks again, and a lower one doesn't
+    a.visits = 500;
+    moku_analyst_update(&a, &e, &t, 12.41);
+    mu_check(sent(&e, ""));
+    a.visits = 5000;
+    moku_analyst_update(&a, &e, &t, 12.42);
+    mu_check(sent(&e, "\"maxVisits\":5000"));
+    say(&e, "{\"id\":\"4\",\"isDuringSearch\":false,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":4000}," OWNER "}");
+    moku_analyst_update(&a, &e, &t, 12.43);
+    moku_analyst_update(&a, &e, &t, 12.6);
+    mu_check(sent(&e, "") && t.root->analysis->visits == 4000); // katago stopped early, which is not asked again
+    a.visits = 900;
     moku_tree_forward(&t);
     moku_analyst_update(&a, &e, &t, 12.5);
     moku_tree_back(&t);
@@ -310,7 +323,7 @@ static int test_interrupted(void) {
     mu_start();
     moku_tree t = parsed("(;SZ[3])");
     moku_engine e = fake_engine();
-    moku_analyst a = { .on = true };
+    moku_analyst a = { .on = true, .visits = 900 };
     moku_analyst_update(&a, &e, &t, 0.0);
     moku_analyst_update(&a, &e, &t, 1.0);
     mu_check(sent(&e, "\"id\":\"1\""));

@@ -44,6 +44,7 @@ typedef struct moku_tree {
     moku_node* root;
     moku_node* cursor; // the current node; never NULL after moku_tree_init succeeds
     int n_nodes;
+    bool changed;      // set when a move or a property changes, and cleared by whoever saves the tree
 } moku_tree;
 
 // new tree holding only an empty n x n board, with the cursor on it; t must be uninitialized, or freed with

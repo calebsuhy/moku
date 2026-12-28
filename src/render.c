@@ -180,9 +180,9 @@ float moku_render_status_height(void) {
     return status_size() * 2.0f; // the text plus half its height above and below
 }
 
-void moku_render_status(const moku_board* b, int move, bool over, const char* katago) {
+void moku_render_status(const moku_board* b, int move, bool over, const char* katago, float y) {
     float size = status_size();
-    Vector2 pos = { size * 0.6f, size * 0.5f }; // inset from the top-left corner
+    Vector2 pos = { size * 0.6f, y + size * 0.5f };
 
     const char* turn = "White to move";
     if (over) {

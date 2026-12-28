@@ -194,6 +194,7 @@ bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* afte
     parent->last_child = child;
     t->cursor = child;
     t->n_nodes++;
+    t->changed = true;
 
     return true;
 }

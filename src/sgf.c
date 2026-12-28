@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define FILE_LIMIT (1L << 30) // a folder can say it is as large as a file can get
 #define MAX_DEPTH 1000 // nested variations allowed, so a broken file can't overflow the stack
 
 // reading
@@ -319,6 +320,7 @@ bool moku_sgf_parse(moku_tree* t, const char* text, moku_sgf_error* error) {
     }
     else if (read_tree(&r, 1)) {
         moku_tree_start(t);
+        t->changed = false;
         while (*r.p != '\0' && *r.p != '(') {
             advance(&r);
         }
@@ -343,7 +345,7 @@ static char* read_file(const char* path) {
     if (fseek(file, 0, SEEK_END) == 0) {
         long size = ftell(file);
         rewind(file);
-        if (size >= 0) {
+        if (size >= 0 && size <= FILE_LIMIT) {
             text = malloc((size_t)size + 1);
         }
         if (text != NULL) {
@@ -482,7 +484,10 @@ bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char
         link = &(*link)->next;
     }
     if (text[0] == '\0') {
-        if (*link != NULL) *link = (*link)->next;
+        if (*link != NULL) {
+            *link = (*link)->next;
+            t->changed = true;
+        }
         return true;
     }
 
@@ -501,6 +506,7 @@ bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char
     prop->id = id;
     prop->values = value;
     *link = prop;
+    t->changed = true;
 
     return true;
 }

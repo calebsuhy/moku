@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define VISITS 1000         // when katago stops thinking about a position
 #define DELAY 0.1           // seconds a position is on screen before katago is asked, so holding an arrow asks once
 #define MOVE_LENGTH 13      // characters write_move writes
 #define QUESTION_LENGTH 512 // enough for a question without its stones and moves
@@ -67,7 +66,7 @@ double moku_analysis_komi(const moku_node* root) {
     return round(komi * 2.0) / 2.0;
 }
 
-char* moku_analysis_question(const moku_node* node, int id) {
+char* moku_analysis_question(const moku_node* node, int id, int visits) {
     // go back to the last position that was set up instead of played, counting the moves since
     const moku_node* base = node;
     size_t n_moves = 0;
@@ -101,7 +100,7 @@ char* moku_analysis_question(const moku_node* node, int id) {
     char* end = text + size;
     out += snprintf(out, (size_t)(end - out), "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
         rules, komi, b->n, b->n);
-    out += snprintf(out, (size_t)(end - out), "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", VISITS);
+    out += snprintf(out, (size_t)(end - out), "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", visits);
     out += snprintf(out, (size_t)(end - out), "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
     bool stones = false;
     for (int p = 0; p < b->stride * b->stride; p++) {
@@ -294,7 +293,8 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
         a->node = NULL; // a katago that stopped forgot the question
         return;
     }
-    if (a->node != NULL && (!a->on || a->node != t->cursor)) {
+    bool more = !a->running && !a->refused && a->visits > a->asked; // the limit went up after it finished
+    if (a->node != NULL && (!a->on || a->node != t->cursor || more)) {
         moku_analyst_drop(a, e);
     }
     if (a->seen != t->cursor) {
@@ -302,13 +302,15 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
         a->since = now;
     }
 
-    bool done = t->cursor->analysis != NULL && t->cursor->analysis->done;
+    const moku_analysis* known = t->cursor->analysis;
+    bool done = known != NULL && known->done && known->visits >= a->visits;
     if (!a->on || a->node != NULL || done || now - a->since < DELAY) {
         return;
     }
-    char* question = moku_analysis_question(t->cursor, a->id + 1);
+    char* question = moku_analysis_question(t->cursor, a->id + 1, a->visits);
     if (question != NULL && moku_engine_send(e, question)) {
         a->id++;
+        a->asked = a->visits;
         a->node = t->cursor;
         a->running = true;
         a->refused = false;

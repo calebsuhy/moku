@@ -89,7 +89,7 @@ static const char* wait_line(moku_engine* e) {
     while (now() < end) {
         const char* line = moku_engine_line(e);
         if (line != NULL) return line;
-        if (e->pid == 0) return NULL;
+        if (e->process.pid == 0) return NULL;
         moku_engine_poll(e);
         nap();
     }
@@ -142,7 +142,7 @@ static int test_talk(void) {
     mu_check(moku_engine_send(&e, text) && next_is(&e, text));
     free(text);
 
-    pid_t pid = e.pid;
+    pid_t pid = e.process.pid;
     double start = now();
     moku_engine_stop(&e);
     mu_check(now() - start < 0.9); // it quit when asked instead of being killed
@@ -167,7 +167,7 @@ static int test_missing(void) {
     int fds = open_fds();
     moku_engine e = { 0 };
     moku_engine_start(&e, &(moku_engine_paths){ "/no/such/katago", "m", "c" });
-    mu_check(e.state == MOKU_ENGINE_MISSING && e.pid == 0);
+    mu_check(e.state == MOKU_ENGINE_MISSING && e.process.pid == 0);
     moku_engine_poll(&e);
     mu_check(!moku_engine_send(&e, "hello") && moku_engine_line(&e) == NULL);
     mu_check(open_fds() == fds);
@@ -182,7 +182,7 @@ static int test_crash(void) {
     mu_start();
     int fds = open_fds();
     moku_engine e = started("crash");
-    pid_t pid = e.pid;
+    pid_t pid = e.process.pid;
     mu_check(!wait_ready(&e));
     mu_check(e.state == MOKU_ENGINE_STOPPED && gone(pid) && open_fds() == fds);
     mu_check(!moku_engine_send(&e, "hello"));
@@ -191,7 +191,7 @@ static int test_crash(void) {
     mu_check(wait_ready(&e));
 
     // killed from outside while there is still something to send
-    pid = e.pid;
+    pid = e.process.pid;
     kill(pid, SIGKILL);
     for (int i = 0; i < 100; i++) nap(); // long enough for its end of the pipe to close
     moku_engine_send(&e, "hello");
@@ -224,7 +224,7 @@ static int test_deaf(void) {
     mu_check(now() - start < 0.5);            // and nothing waited for katago
     mu_check(e.state == MOKU_ENGINE_STARTING);
 
-    pid_t pid = e.pid;
+    pid_t pid = e.process.pid;
     start = now();
     moku_engine_stop(&e);
     mu_check(gone(pid) && now() - start < 3.0);

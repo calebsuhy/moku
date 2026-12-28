@@ -4,7 +4,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <sys/types.h>
+
+#include "process.h"
 
 typedef enum moku_engine_state {
     MOKU_ENGINE_STOPPED,  // not started, or it quit
@@ -23,9 +24,7 @@ typedef struct moku_engine_paths {
 // start with { 0 }
 typedef struct moku_engine {
     moku_engine_state state;
-    pid_t pid;      // 0 when nothing is running
-    int to;         // pipe into katago's stdin
-    int from;       // pipe out of its stdout
+    moku_process process;
     char* received; // text from katago, starting with lines that were already taken
     size_t n_received;
     size_t n_taken;

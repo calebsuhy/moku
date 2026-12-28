@@ -22,9 +22,9 @@ sudo pacman -S raylib
 make
 ```
 
-Then run `./moku`, or `./moku game.sgf` to open a game.
+Then run `./moku`, or `./moku game.sgf` to open a game. On Linux, choosing files in a window needs `zenity` or `kdialog`.
 
-moku works without KataGo, but it's the point of the program. On a Mac, `brew install katago` is enough, since moku finds it and the network that comes with it. Anywhere else, say where the files are:
+moku works without KataGo, but it's the point of the program. On a Mac, `brew install katago` is enough, since moku finds it and the network that comes with it. Anywhere else, choose the files in the settings, or give them for one run:
 
 ```sh
 ./moku --katago path/to/katago --model path/to/network.bin.gz --config path/to/analysis.cfg game.sgf
@@ -36,7 +36,7 @@ moku works without KataGo, but it's the point of the program. On a Mac, `brew in
 
 ## Analysis
 
-KataGo looks at the position on screen and stops after 1,000 visits. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. Hover over a suggestion, on the board or in the table, to see how KataGo expects play to go from there, unless "Lines" is off.
+KataGo looks at the position on screen and stops after 1,000 visits, which can be changed in the settings. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. Hover over a suggestion, on the board or in the table, to see how KataGo expects play to go from there, unless "Lines" is off.
 
 The bar at the top of the panel shows each player's chance of winning, and below it is who is ahead by how much. Komi and rules come from the game file, or are 6.5 and Japanese when it doesn't say.
 
@@ -48,6 +48,12 @@ The panel is hidden when the window is too small for it.
 
 Chinese, Japanese, and Korean text shows as question marks for now, but is saved as it was.
 
+## Files and settings
+
+Use the buttons at the top to start, open, and save games, or drag a file onto the window. moku asks before unsaved changes are lost. If a file has several games, only the first one is opened, and saving asks for a new file so the others are kept.
+
+The settings are in `~/Library/Application Support/moku/settings.json` on a Mac and in `~/.config/moku/settings.json` on Linux. Deleting that file brings back the defaults.
+
 ## Keys
 
 | Key | Action |
@@ -58,11 +64,14 @@ Chinese, Japanese, and Korean text shows as question marks for now, but is saved
 | Up, Down | previous and next variation |
 | Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |
 | S | new game on the next board size: 19x19, 9x9, or 13x13 |
+| Escape | leave the comment or close a window |
 | Space | hide and pause the analysis, or bring it back |
 | T | show or hide territory |
 | K | restart KataGo |
-| Ctrl+O | reload the file, or `game.sgf` if none was given |
-| Ctrl+S | save to that file, unless that would erase another game |
+| Ctrl+N | new game |
+| Ctrl+O | open a file |
+| Ctrl+S, Ctrl+Shift+S | save, and save as |
+| Ctrl+, | settings |
 
 On a Mac, Cmd works in place of Ctrl.
 

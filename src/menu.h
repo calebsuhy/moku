@@ -1,0 +1,44 @@
+// the bar at the top, and the windows over the board
+#ifndef MOKU_MENU_H
+#define MOKU_MENU_H
+
+#include <raylib.h>
+#include <stdbool.h>
+
+#include "files.h"
+#include "settings.h"
+
+#define MOKU_MENU_HEIGHT 40
+
+typedef enum moku_menu_item {
+    MOKU_MENU_NONE,
+    MOKU_MENU_NEW,
+    MOKU_MENU_OPEN,
+    MOKU_MENU_SAVE,
+    MOKU_MENU_SAVE_AS,
+    MOKU_MENU_SETTINGS
+} moku_menu_item;
+
+// start with { 0 }
+typedef struct moku_settings_window {
+    bool open;
+    bool typing;       // whether keys go to the visits
+    int visits;        // as typed so far; the settings get it when typing is done
+    moku_dialog dialog;
+    char* choosing;    // the path in the settings that the dialog is for, or NULL
+} moku_settings_window;
+
+// draws the bar across a window of this width and returns what was clicked; message replaces the name unless it is ""
+moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message);
+
+// draws the question about saving; returns true once it is answered
+bool moku_menu_ask(const char* name, moku_answer* answer);
+
+// draws the settings and changes s right away; returns true when the window closes
+bool moku_menu_settings(moku_settings_window* w, moku_settings* s);
+
+// opens the dialog for a path when one was asked for, and takes what was chosen; call once per frame outside of
+// drawing, since a mac stops here until the dialog is closed
+void moku_menu_update(moku_settings_window* w);
+
+#endif
