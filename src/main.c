@@ -19,26 +19,32 @@ static bool shortcut(int key) {
 }
 
 // replaces t with the game at path, or keeps t when the file can't be read
-static void open_game(moku_tree* t, const char* path) {
+static bool open_game(moku_tree* t, const char* path) {
     moku_tree loaded;
     moku_sgf_error error;
     if (!moku_sgf_load(&loaded, path, &error)) {
         TraceLog(LOG_WARNING, "MOKU: %s:%d: %s", path, error.line, error.message);
-        return;
+        return false;
     }
 
     moku_tree_free(t);
     *t = loaded;
     TraceLog(LOG_INFO, "MOKU: opened %s", path);
+
+    return true;
 }
 
-static void save_game(const moku_tree* t, const char* path) {
-    if (moku_sgf_save(t, path)) {
-        TraceLog(LOG_INFO, "MOKU: saved %s", path);
+// saves t to path; own is whether path already holds this game, so another game is never overwritten
+static bool save_game(const moku_tree* t, const char* path, bool own) {
+    if (!own && FileExists(path)) {
+        TraceLog(LOG_WARNING, "MOKU: not saved, %s holds another game", path);
+        return false;
     }
-    else {
-        TraceLog(LOG_WARNING, "MOKU: could not save %s", path);
-    }
+
+    bool ok = moku_sgf_save(t, path);
+    TraceLog(ok ? LOG_INFO : LOG_WARNING, "MOKU: %s %s", ok ? "saved" : "could not save", path);
+
+    return ok || own;
 }
 
 int main(int argc, char** argv) {
@@ -50,9 +56,7 @@ int main(int argc, char** argv) {
     if (!moku_tree_init(&t, sizes[size_i])) {
         return 1; // nothing else is open yet
     }
-    if (argc > 1) {
-        open_game(&t, path);
-    }
+    bool own = (argc > 1) && open_game(&t, path); // whether path holds the game on screen
 
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
 // retina screens need the high-dpi flag
@@ -67,13 +71,14 @@ int main(int argc, char** argv) {
     while (!WindowShouldClose()) {
         // files and board size
         if (shortcut(KEY_O)) {
-            open_game(&t, path);
+            own = open_game(&t, path) || own;
         }
         else if (shortcut(KEY_S)) {
-            save_game(&t, path);
+            own = save_game(&t, path, own);
         }
         else if (IsKeyPressed(KEY_S)) {
             size_i = (size_i + 1) % 3;
+            own = false;
             moku_tree_free(&t);
             if (!moku_tree_init(&t, sizes[size_i])) {
                 break;
