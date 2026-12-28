@@ -37,6 +37,27 @@ bool moku_menu_ask(const char* name, moku_answer* answer);
 // draws the settings and changes s right away; returns true when the window closes
 bool moku_menu_settings(moku_settings_window* w, moku_settings* s);
 
+#define MOKU_INFO_FIELDS 5
+#define MOKU_INFO_MAX 128
+
+// the window for names, komi, and so on; start with { 0 }
+typedef struct moku_info_window {
+    bool open;
+    int typing;    // the field that keys go to, or -1
+    char text[MOKU_INFO_FIELDS][MOKU_INFO_MAX];
+    char before[MOKU_INFO_FIELDS][MOKU_INFO_MAX]; // as they were, since only what was changed goes in the file
+    double komi;
+    double komi_before;
+    int rules;     // index into moku_rules
+    int rules_before;
+} moku_info_window;
+
+// opens the window with what t says
+void moku_menu_open_info(moku_info_window* w, const moku_tree* t);
+
+// draws the window, and puts the changes in t when it closes
+void moku_menu_info(moku_info_window* w, moku_tree* t);
+
 // opens the dialog for a path when one was asked for, and takes what was chosen; call once per frame outside of
 // drawing, since a mac stops here until the dialog is closed
 void moku_menu_update(moku_settings_window* w);

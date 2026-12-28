@@ -6,6 +6,7 @@
 #include "panel.h"
 #include "render.h"
 #include "settings.h"
+#include "setup.h"
 #include "tree.h"
 #include "ui.h"
 #include <raylib.h>
@@ -73,6 +74,7 @@ int main(int argc, char** argv) {
     static moku_settings saved; // as they were when they were last written
     static moku_files files;
     static moku_settings_window window;
+    static moku_info_window info;
     static moku_panel panel;
     static char settings_path[MOKU_PATH_MAX];
     bool remember = moku_settings_path(settings_path);
@@ -123,7 +125,7 @@ int main(int argc, char** argv) {
             t = loaded;
         }
         moku_menu_update(&window);
-        bool blocked = window.open || moku_files_busy(&files);
+        bool blocked = window.open || info.open || moku_files_busy(&files);
 
         // keys, which are letters while a comment is being typed
         bool typing = panel.typing;
@@ -134,6 +136,11 @@ int main(int argc, char** argv) {
             if (IsKeyPressed(KEY_O)) item = MOKU_MENU_OPEN;
             if (IsKeyPressed(KEY_S)) item = shift ? MOKU_MENU_SAVE_AS : MOKU_MENU_SAVE;
             if (IsKeyPressed(KEY_COMMA)) item = MOKU_MENU_SETTINGS;
+            if (!typing && IsKeyPressed(KEY_Z)) {
+                moku_panel_commit(&panel, &t);
+                if (shift) moku_tree_redo(&t);
+                else moku_tree_undo(&t);
+            }
         }
         else if (!blocked && !typing) {
             if (IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
@@ -150,6 +157,10 @@ int main(int argc, char** argv) {
             if (key_step(KEY_DOWN)) moku_tree_next(&t);
             if (IsKeyPressed(KEY_HOME)) moku_tree_start(&t);
             if (IsKeyPressed(KEY_END)) moku_tree_end(&t);
+            if (panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
+                moku_panel_commit(&panel, &t);
+                moku_tree_delete(&t);
+            }
         }
 
         // katago
@@ -169,7 +180,9 @@ int main(int argc, char** argv) {
         moku_grid g = moku_grid_make(w, h, t.cursor->board.n, margin);
         g.y0 += bar; // move the board down past the strip
 
-        // hover
+        // hover; a tool other than playing works on every point
+        if (panel_w == 0) panel.editing = false; // there is nowhere to see the tools
+        bool tool = panel.editing && panel.tool != MOKU_TOOL_MOVE;
         Vector2 mouse = GetMousePosition();
         int col = 0;
         int row = 0;
@@ -177,13 +190,17 @@ int main(int argc, char** argv) {
         bool can_play = false; // whether a click here would play a stone
         bool over = moku_tree_passes(&t) >= 2;
         int to_move = t.cursor->board.to_move;
-        if (!over && !blocked && moku_grid_hit(&g, mouse.x, mouse.y, &col, &row)) {
+        if ((!over || tool) && !blocked && moku_grid_hit(&g, mouse.x, mouse.y, &col, &row)) {
             p = moku_board_point(&t.cursor->board, col, row);
-            can_play = moku_tree_can_play(&t, to_move, p);
+            can_play = !tool && moku_tree_can_play(&t, to_move, p);
         }
 
         // moves
-        if (can_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (tool && p != MOKU_NO_POINT && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            moku_panel_commit(&panel, &t);
+            moku_panel_use_tool(&panel, &t, p);
+        }
+        else if (can_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             moku_tree_play(&t, to_move, p);
             can_play = false; // the point is taken now, so no ghost this frame
         }
@@ -199,7 +216,7 @@ int main(int argc, char** argv) {
         const moku_board* b = &t.cursor->board; // read after the moves, since they move the cursor
         over = moku_tree_passes(&t) >= 2;
         const moku_analysis* a = analyst.on ? t.cursor->analysis : NULL;
-        const moku_analysis* hints = over ? NULL : a;
+        const moku_analysis* hints = (over || panel.editing) ? NULL : a;
         const moku_suggestion* hovered = NULL;
         if (hints != NULL && panel.hovered >= 0 && panel.hovered < hints->n_moves) {
             hovered = &hints->moves[panel.hovered]; // from the last frame
@@ -210,7 +227,11 @@ int main(int argc, char** argv) {
 
         moku_render_board(&g, settings.view.coordinates);
         if (a != NULL && settings.view.territory) moku_render_territory(&g, b, a);
-        moku_render_stones(&g, b, t.cursor->point);
+        moku_marks marks;
+        moku_marks_read(&marks, t.cursor);
+        int last = t.cursor->point; // its ring gives way to a mark on the same stone
+        if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
+        moku_render_stones(&g, b, last);
         if (a != NULL && settings.view.territory) moku_render_dead(&g, b, a);
         if (hovered != NULL && settings.view.lines) {
             moku_render_line(&g, hovered, b->to_move);
@@ -218,7 +239,11 @@ int main(int argc, char** argv) {
         else {
             if (hints != NULL && settings.view.suggestions) moku_render_suggestions(&g, hints);
             moku_render_variations(&g, t.cursor, settings.view.suggestions ? hints : NULL);
+            moku_render_marks(&g, b, &marks);
             if (can_play) moku_render_ghost(&g, col, row, b->to_move);
+            else if (tool && p != MOKU_NO_POINT && panel.tool <= MOKU_TOOL_WHITE && b->cells[p] == MOKU_EMPTY) {
+                moku_render_ghost(&g, col, row, (panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : MOKU_WHITE);
+            }
         }
         char status[96]; // a copy, since raylib reuses the text it formats
         snprintf(status, sizeof(status), "%s", katago_status(&engine, &analyst, t.cursor, panel_w > 0));
@@ -248,6 +273,7 @@ int main(int argc, char** argv) {
         moku_answer answer;
         bool answered = files.asking && moku_menu_ask(moku_files_name(&files), &answer);
         bool closed = window.open && !files.asking && moku_menu_settings(&window, &settings);
+        if (info.open && !files.asking) moku_menu_info(&info, &t);
 
         EndDrawing();
 
@@ -258,6 +284,8 @@ int main(int argc, char** argv) {
         if (item == MOKU_MENU_SAVE) moku_files_save(&files, &t, false);
         if (item == MOKU_MENU_SAVE_AS) moku_files_save(&files, &t, true);
         if (item == MOKU_MENU_SETTINGS) window.open = true;
+        if (panel.info) moku_menu_open_info(&info, &t);
+        panel.info = false;
         if (answered) moku_files_answer(&files, &t, answer);
         if (WindowShouldClose()) moku_files_quit(&files, &t);
         if (IsFileDropped()) {

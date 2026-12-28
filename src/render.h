@@ -8,6 +8,7 @@
 #include "analysis.h"
 #include "board.h"
 #include "grid.h"
+#include "setup.h"
 #include "tree.h"
 
 // loads the label font; call once after InitWindow
@@ -41,6 +42,12 @@ void moku_render_status(const moku_board* b, int move, bool over, const char* ka
 // draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn, and
 // letters move to a corner of the suggestions in a, which may be NULL
 void moku_render_variations(const moku_grid* g, const moku_node* node, const moku_analysis* a);
+
+// draws a shape such as MOKU_TRIANGLE that reaches radius away from pos
+void moku_render_mark(int shape, Vector2 pos, float radius, Color color);
+
+// draws every mark in m; b has the stones under them
+void moku_render_marks(const moku_grid* g, const moku_board* b, const moku_marks* m);
 
 // draws a circle on each move katago suggests, with its win rate and the points it loses
 void moku_render_suggestions(const moku_grid* g, const moku_analysis* a);

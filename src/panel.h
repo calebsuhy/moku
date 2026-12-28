@@ -11,10 +11,29 @@
 #include "settings.h"
 #include "tree.h"
 
+// what a click on the board does while editing
+typedef enum moku_tool {
+    MOKU_TOOL_MOVE, // plays a move, as when not editing
+    MOKU_TOOL_BLACK,
+    MOKU_TOOL_WHITE,
+    MOKU_TOOL_ERASE,
+    MOKU_TOOL_TRIANGLE,
+    MOKU_TOOL_SQUARE,
+    MOKU_TOOL_CIRCLE,
+    MOKU_TOOL_CROSS,
+    MOKU_TOOL_LETTER,
+    MOKU_TOOL_NUMBER,
+    MOKU_N_TOOLS
+} moku_tool;
+
 typedef struct moku_panel {
     // set these before drawing
     bool waiting;     // whether katago is about to say something about this position
     bool blocked;     // whether a window is in front, so the mouse and keys are not for the panel
+
+    bool editing;     // whether the edit tab is chosen
+    int tool;         // the moku_tool, which only counts while editing
+    bool info;        // set when the button for the game info is clicked
 
     Vector2 mouse;    // where it is, or off the screen when blocked
     float winrate;    // the last one shown, or -1
@@ -42,7 +61,10 @@ int moku_panel_width(int w, int h);
 // may be NULL, and point is the suggestion under the mouse on the board, or MOKU_NO_POINT
 void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point);
 
-// puts a changed comment into t; call before t is saved
+// does what the tool does at p; not for MOKU_TOOL_MOVE
+void moku_panel_use_tool(const moku_panel* p, moku_tree* t, int point);
+
+// puts a changed comment into t; call before t is saved, and before anything is undone
 void moku_panel_commit(moku_panel* p, moku_tree* t);
 
 // forgets the tree on screen; call before it is freed

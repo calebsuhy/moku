@@ -1,4 +1,5 @@
 #include "render.h"
+#include "sgf.h"
 #include <raylib.h>
 #include <math.h>
 #include <stddef.h>
@@ -221,6 +222,37 @@ void moku_render_variations(const moku_grid* g, const moku_node* node, const mok
         }
 
         letter++;
+    }
+}
+
+void moku_render_mark(int shape, Vector2 pos, float radius, Color color) {
+    float thick = fmaxf(radius * 0.22f, 1.5f);
+    float r = radius * 0.8f;
+    if (shape == MOKU_TRIANGLE) DrawPolyLinesEx(pos, 3, radius, -90.0f, thick, color);
+    if (shape == MOKU_SQUARE) DrawRectangleLinesEx((Rectangle){ pos.x - r, pos.y - r, 2.0f * r, 2.0f * r }, thick, color);
+    if (shape == MOKU_CIRCLE) DrawRing(pos, radius - thick, radius, 0.0f, 360.0f, 36, color);
+    if (shape == MOKU_CROSS) {
+        DrawLineEx((Vector2){ pos.x - r, pos.y - r }, (Vector2){ pos.x + r, pos.y + r }, thick, color);
+        DrawLineEx((Vector2){ pos.x - r, pos.y + r }, (Vector2){ pos.x + r, pos.y - r }, thick, color);
+    }
+}
+
+void moku_render_marks(const moku_grid* g, const moku_board* b, const moku_marks* m) {
+    for (int p = 0; p < b->stride * b->stride; p++) {
+        if (m->shape[p] == MOKU_NO_MARK && m->label[p] == NULL) {
+            continue;
+        }
+        Vector2 pos = point_pos(g, p);
+        Color color = (b->cells[p] == MOKU_BLACK) ? WHITE : BLACK;
+        if (b->cells[p] == MOKU_EMPTY) DrawCircleV(pos, g->cell * var_frac, wood); // so the lines don't run through it
+        moku_render_mark(m->shape[p], pos, g->cell * 0.27f, color);
+        if (m->label[p] != NULL) {
+            char text[16];
+            moku_sgf_text(text, sizeof(text), m->label[p]);
+            float size = g->cell * 0.6f;
+            float width = MeasureTextEx(label_font, text, size, 0.0f).x;
+            draw_label(text, pos, size * fminf(g->cell * 0.8f / fmaxf(width, 1.0f), 1.0f), color);
+        }
     }
 }
 

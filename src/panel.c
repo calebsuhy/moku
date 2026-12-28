@@ -1,6 +1,7 @@
 #include "panel.h"
 #include "grid.h"
 #include "render.h"
+#include "setup.h"
 #include "sgf.h"
 #include "ui.h"
 #include "../third_party/raygui.h"
@@ -18,6 +19,7 @@ static const float row_height = 22.0f; // of the suggestions
 static const float node_size = 22.0f;  // between moves in the tree
 static const float line_height = 19.0f; // of the comment
 static const int max_rows = 6;
+static const float middle = 216.0f;    // height of what is under the tabs
 
 // name of a point such as Q16
 static const char* point_name(const moku_board* b, int p) {
@@ -42,7 +44,7 @@ int moku_panel_width(int w, int h) {
     int width = w * 3 / 8;
     width = (width < 380) ? 380 : (width > 560) ? 560 : width;
 
-    return (w - width >= 420 && h >= 600) ? width : 0;
+    return (w - width >= 420 && h >= 620) ? width : 0;
 }
 
 // the value of a property as one line of text; false when the file doesn't have it
@@ -134,7 +136,6 @@ static void draw_table(moku_panel* p, Rectangle r, const moku_board* b, const mo
         moku_ui_text(titles[i], x + columns[i], y, r.width, MOKU_SMALL, MOKU_MUTED);
     }
 
-    p->hovered = -1;
     y += row_height;
     for (int i = 0; a != NULL && i < a->n_moves && i < max_rows; i++) {
         const moku_suggestion* move = &a->moves[i];
@@ -170,7 +171,7 @@ static float follow(float scroll, float at, float view, float margin) {
 
 // the variation tree; a click on a move goes there
 static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
-    bool grew = p->layout.n_nodes != t->n_nodes;
+    bool grew = p->layout.nodes == NULL || p->layout.version != t->version;
     if (grew && !moku_layout_make(&p->layout, t)) {
         return;
     }
@@ -437,15 +438,11 @@ static void draw_comment(moku_panel* p, Rectangle r, moku_tree* t) {
     DrawRectangleLinesEx(box, 1.0f, p->typing ? MOKU_ACCENT : MOKU_EDGE);
 }
 
-void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {
-    p->mouse = p->blocked ? (Vector2){ -1.0f, -1.0f } : GetMousePosition();
-    float x = area.x + gap;
-    float y = area.y + gap;
-    float width = area.width - 2.0f * gap;
-    draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a);
-    y += 116.0f + gap;
-
-    // what to show on the board
+// what katago says, what to show of it on the board, and the suggestions
+static void draw_analysis(moku_panel* p, Rectangle r, const moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {
+    float x = r.x;
+    float y = r.y;
+    float width = r.width;
     moku_ui_text(TextFormat("KataGo: %s", katago), x + 2.0f, y, width, MOKU_SMALL, MOKU_MUTED);
     y += 22.0f;
     const char* labels[] = { "Suggestions", "Lines", "Territory", "Coordinates" };
@@ -459,9 +456,113 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     }
     y += 16.0f + gap;
 
-    float table = 14.0f + row_height * (float)(max_rows + 1);
-    draw_table(p, (Rectangle){ x, y, width, table }, &t->cursor->board, (moku_tree_passes(t) >= 2) ? NULL : a, point);
-    y += table + gap;
+    draw_table(p, (Rectangle){ x, y, width, r.y + r.height - y }, &t->cursor->board, (moku_tree_passes(t) >= 2) ? NULL : a, point);
+}
+
+void moku_panel_use_tool(const moku_panel* p, moku_tree* t, int point) {
+    int stone = (p->tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : (p->tool == MOKU_TOOL_WHITE) ? MOKU_WHITE : MOKU_EMPTY;
+    if (p->tool <= MOKU_TOOL_ERASE) {
+        if (t->cursor->board.cells[point] == stone) stone = MOKU_EMPTY; // a second click takes it away
+        moku_setup_stone(t, point, stone);
+    }
+    else if (p->tool <= MOKU_TOOL_CROSS) {
+        moku_setup_mark(t, point, MOKU_TRIANGLE + p->tool - MOKU_TOOL_TRIANGLE);
+    }
+    else {
+        moku_setup_label(t, point, p->tool == MOKU_TOOL_NUMBER);
+    }
+}
+
+// the picture on a tool's button
+static void draw_tool(int tool, Vector2 pos) {
+    switch (tool) {
+        case MOKU_TOOL_BLACK: DrawCircleV(pos, 8.0f, MOKU_MUTED); DrawCircleV(pos, 7.0f, BLACK); break;
+        case MOKU_TOOL_WHITE: DrawCircleV(pos, 8.0f, RAYWHITE); break;
+        case MOKU_TOOL_ERASE: DrawRing(pos, 6.5f, 8.0f, 0.0f, 360.0f, 24, MOKU_MUTED); break;
+        case MOKU_TOOL_TRIANGLE: moku_render_mark(MOKU_TRIANGLE, pos, 8.0f, MOKU_TEXT); break;
+        case MOKU_TOOL_SQUARE: moku_render_mark(MOKU_SQUARE, pos, 8.0f, MOKU_TEXT); break;
+        case MOKU_TOOL_CIRCLE: moku_render_mark(MOKU_CIRCLE, pos, 8.0f, MOKU_TEXT); break;
+        case MOKU_TOOL_CROSS: moku_render_mark(MOKU_CROSS, pos, 8.0f, MOKU_TEXT); break;
+        default: break; // the rest have a word for it
+    }
+}
+
+// the edit tab
+static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
+    static const char* const words[MOKU_N_TOOLS] = { "Play", "", "", "", "", "", "", "", "A", "1" };
+    static const char* const help[MOKU_N_TOOLS] = {
+        "Play a move", "Put a black stone, or take it away", "Put a white stone, or take it away", "Take a stone away",
+        "Mark with a triangle", "Mark with a square", "Mark with a circle", "Mark with a cross", "Mark with the next letter",
+        "Mark with the next number"
+    };
+    moku_ui_card(r);
+    float x = r.x + pad;
+    float y = r.y + pad;
+    float width = r.width - 2.0f * pad;
+    float space = 4.0f;
+    float size = (width - 9.0f * space - 14.0f) / 10.0f; // the first is a bit wider for its word
+    for (int i = 0; i < MOKU_N_TOOLS; i++) {
+        Rectangle button = { x, y, (i == 0) ? size + 14.0f : size, 30.0f };
+        bool chosen = p->tool == i;
+        GuiToggle(button, words[i], &chosen);
+        if (chosen) p->tool = i;
+        draw_tool(i, (Vector2){ button.x + button.width / 2.0f, button.y + 15.0f });
+        x += button.width + space;
+    }
+    x = r.x + pad;
+    y += 36.0f;
+    moku_ui_text(help[p->tool], x, y, width, MOKU_SMALL, MOKU_MUTED);
+
+    // everything below changes the tree, and a comment being typed belongs to the move it is about now
+    y += 26.0f;
+    float label = 74.0f;
+    float quarter = (width - label - 3.0f * space) / 4.0f;
+    moku_ui_text("To play", x, y + 6.0f, label, MOKU_BODY, MOKU_TEXT);
+    int turn = (t->cursor->board.to_move == MOKU_BLACK) ? 0 : 1;
+    int before = turn;
+    GuiToggleGroup((Rectangle){ x + label, y, quarter, 26.0f }, "Black;White", &turn);
+    if (turn != before) moku_setup_turn(t, (turn == 0) ? MOKU_BLACK : MOKU_WHITE);
+
+    y += 34.0f;
+    moku_ui_text("Variation", x, y + 6.0f, label, MOKU_BODY, MOKU_TEXT);
+    static const char* const actions[] = { "Up", "Down", "Main line", "Delete" };
+    for (int i = 0; i < 4; i++) {
+        if (!GuiButton((Rectangle){ x + label + (float)i * (quarter + space), y, quarter, 26.0f }, actions[i])) {
+            continue;
+        }
+        moku_panel_commit(p, t);
+        if (i < 2) moku_tree_reorder(t, (i == 0) ? -1 : 1);
+        if (i == 2) moku_tree_promote(t);
+        if (i == 3) moku_tree_delete(t);
+    }
+
+    y += 34.0f;
+    moku_ui_text("Changes", x, y + 6.0f, label, MOKU_BODY, MOKU_TEXT);
+    bool undo = GuiButton((Rectangle){ x + label, y, quarter, 26.0f }, "Undo");
+    bool redo = GuiButton((Rectangle){ x + label + quarter + space, y, quarter, 26.0f }, "Redo");
+    if (undo || redo) moku_panel_commit(p, t);
+    if (undo) moku_tree_undo(t);
+    if (redo) moku_tree_redo(t);
+    if (GuiButton((Rectangle){ x + label + 2.0f * (quarter + space), y, 2.0f * quarter + space, 26.0f }, "Game info")) p->info = true;
+}
+
+void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {
+    p->mouse = p->blocked ? (Vector2){ -1.0f, -1.0f } : GetMousePosition();
+    float x = area.x + gap;
+    float y = area.y + gap;
+    float width = area.width - 2.0f * gap;
+    draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a);
+    y += 116.0f + gap;
+
+    int tab = p->editing;
+    GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 28.0f }, "Analyze;Edit", &tab);
+    p->editing = tab == 1;
+    y += 28.0f + gap;
+
+    p->hovered = -1;
+    if (p->editing) draw_tools(p, (Rectangle){ x, y, width, middle }, t);
+    else draw_analysis(p, (Rectangle){ x, y, width, middle }, t, a, view, katago, point);
+    y += middle + gap;
 
     // the tree and the comment share the rest
     float rest = area.y + area.height - y - 2.0f * gap;

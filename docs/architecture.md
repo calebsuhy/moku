@@ -8,13 +8,14 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 | `board` | one position: legal moves, captures, simple ko, and a Zobrist hash | |
 | `arena` | hands out memory that is all freed at once | |
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
+| `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board` |
 | `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
 | `process` | runs another program with pipes to its input and from its output | |
 | `engine` | runs KataGo and trades lines of text with it | `process` |
 | `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `tree`, `board`, `grid` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
-| `render` | draws the board, stones, analysis, and status line | `grid`, `board`, `tree`, `analysis` |
+| `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
 | `settings` | what moku remembers between runs, and new games | `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
@@ -28,6 +29,14 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 A node is one move and the full board after it. Nodes link to their parent, first child, and next sibling, so the first child is always the main line and its siblings are the variations. Storing the board in every node costs about 500 bytes each, but moving around the game is only a pointer change.
 
 Nodes come from the tree's arena. Nothing in a game is freed on its own, so closing a game frees a few blocks instead of walking the tree.
+
+## Undo
+
+Every change to a game is a few steps that can each be done and taken back: a node goes in or out of its parent's children, a property gets other values, or a position is swapped for another. The tree keeps a list of them. Moving a variation, for example, is taking it out and putting it back somewhere else.
+
+Since the arena never frees a single node, a deleted variation stays in memory until the game is closed, and undo only has to link it back in. Comments and game info are changed directly, and undo passes them by.
+
+The tree's `version` goes up with every change to its nodes, which is how the panel knows to lay out the tree again and KataGo is asked again when a position was edited.
 
 ## SGF files
 

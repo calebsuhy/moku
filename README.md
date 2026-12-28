@@ -2,7 +2,7 @@
 
 A Go analysis board for KataGo, written in C with raylib.
 
-moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move.
+moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move. Its Edit tab changes the game.
 
 ## Building
 
@@ -48,6 +48,14 @@ The panel is hidden when the window is too small for it.
 
 Chinese, Japanese, and Korean text shows as question marks for now, but is saved as it was.
 
+## Editing
+
+The Edit tab puts stones, marks, letters, and numbers on the board, chooses who plays next, moves and deletes variations, and changes the names, komi, and result. Clicking a stone or a mark again with the same tool takes it away.
+
+Stones placed after a move, or before moves that are already there, start a new variation, so the moves of the game stay as they were.
+
+Undo takes back moves, stones, marks, and changes to variations. It leaves comments and the game info alone.
+
 ## Files and settings
 
 Use the buttons at the top to start, open, and save games, or drag a file onto the window. moku asks before unsaved changes are lost. If a file has several games, only the first one is opened, and saving asks for a new file so the others are kept.
@@ -68,6 +76,8 @@ The settings are in `~/Library/Application Support/moku/settings.json` on a Mac 
 | Space | hide and pause the analysis, or bring it back |
 | T | show or hide territory |
 | K | restart KataGo |
+| Ctrl+Z, Ctrl+Shift+Z | undo, and redo |
+| Backspace | delete the move and everything after it, in the Edit tab |
 | Ctrl+N | new game |
 | Ctrl+O | open a file |
 | Ctrl+S, Ctrl+Shift+S | save, and save as |

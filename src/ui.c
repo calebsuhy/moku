@@ -16,6 +16,7 @@ void moku_ui_init(void) {
         GuiSetStyle(DEFAULT, BASE_COLOR_NORMAL + 3 * i, ColorToInt(MOKU_EDGE));
         GuiSetStyle(DEFAULT, TEXT_COLOR_NORMAL + 3 * i, ColorToInt(MOKU_TEXT));
     }
+    GuiSetStyle(TOGGLE, BASE_COLOR_NORMAL, ColorToInt(MOKU_CARD)); // darker when it is not chosen
     GuiSetStyle(LISTVIEW, SCROLLBAR_WIDTH, 10);
     for (int i = 0; i < 3; i++) {
         GuiSetStyle(SLIDER, BORDER_COLOR_NORMAL + 3 * i, ColorToInt(i == 0 ? MOKU_MUTED : MOKU_ACCENT)); // the handle
