@@ -17,6 +17,7 @@ static const float status_frac = 0.025f; // status font size as a fraction of th
 static const float status_min = 16.0f;   // smallest status font size, in pixels
 static const float var_frac = 0.36f;     // variation letter background radius relative to cell size
 static const float hint_frac = 0.45f;    // suggestion circle radius relative to cell size
+static const float ring_frac = 1.13f;    // outer edge of a ring around a suggestion, relative to the circle
 static const Color wood = { 198, 152, 92, 255 }; // board background
 
 // state
@@ -213,7 +214,9 @@ void moku_render_variations(const moku_grid* g, const moku_node* node, const mok
         }
         char label[2] = { letter, '\0' };
         if (only) {
-            float radius = g->cell * (suggested ? hint_frac : var_frac);
+            // around the suggestion, or just inside its edge when the best move's ring is there already
+            bool best = a != NULL && a->n_moves > 0 && a->moves[0].point == child->point;
+            float radius = g->cell * hint_frac * (best ? ring_frac - 0.13f : ring_frac);
             DrawRing(pos, radius - g->cell * 0.06f, radius, 0.0f, 360.0f, 48, WHITE);
         }
         else if (suggested) {
@@ -284,7 +287,7 @@ void moku_render_suggestions(const moku_grid* g, const moku_analysis* a) {
         Vector2 pos = point_pos(g, move->point);
         DrawCircleV(pos, radius, moku_render_loss_color(move->lost));
         if (i == 0) {
-            DrawRing(pos, radius, radius * 1.13f, 0.0f, 360.0f, 48, BLACK);
+            DrawRing(pos, radius, radius * ring_frac, 0.0f, 360.0f, 48, BLACK);
         }
 
         float percent = move->winrate * 100.0f;
