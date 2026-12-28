@@ -333,12 +333,12 @@ static int test_interrupted(void) {
         "{\"id\":\"1\",\"warning\":\"careful\"}", "{\"id\":\"1\"}", "{\"id\":\"99999999999999999999\",\"error\":\"what\"}" };
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; i++) say(&e, lines[i]);
     moku_analyst_update(&a, &e, &t, 1.1);
-    mu_check(!a.refused && a.running && t.root->analysis == NULL);
+    mu_check(!t.root->refused && a.running && t.root->analysis == NULL);
 
     say(&e, "{\"id\":\"1\",\"error\":\"Illegal move 0: A1\",\"field\":\"moves\"}");
     moku_analyst_update(&a, &e, &t, 1.2);
     moku_analyst_update(&a, &e, &t, 2.0);
-    mu_check(a.refused && a.node == t.root && sent(&e, "")); // not asked again
+    mu_check(t.root->refused && a.node == t.root && sent(&e, "")); // not asked again
 
     // off and on
     a.on = false;
@@ -346,7 +346,10 @@ static int test_interrupted(void) {
     mu_check(a.node == NULL && sent(&e, ""));
     a.on = true;
     moku_analyst_update(&a, &e, &t, 3.1);
-    mu_check(!a.refused && sent(&e, "\"id\":\"2\""));
+    mu_check(sent(&e, ""));
+    moku_tree_forget_analysis(&t); // it may like other rules better
+    moku_analyst_update(&a, &e, &t, 3.1);
+    mu_check(!t.root->refused && sent(&e, "\"id\":\"2\""));
     a.on = false;
     moku_analyst_update(&a, &e, &t, 3.2);
     mu_check(sent(&e, "\"terminateId\":\"2\""));
@@ -376,8 +379,46 @@ static int test_interrupted(void) {
     t = parsed("(;SZ[3];B[aa])");
     say(&e, "{\"id\":\"5\",\"error\":\"too late\"}");
     moku_analyst_update(&a, &e, &t, 4.0);
-    mu_check(!a.refused && t.cursor->analysis == NULL);
+    mu_check(!t.cursor->refused && t.cursor->analysis == NULL);
 
+    free(e.received);
+    moku_tree_free(&t);
+    mu_end();
+}
+
+// thinking about a position that isn't on screen, and finding out how fast katago is
+static int test_next(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[3];B[aa];W[bb];B[cc])");
+    moku_tree_start(&t);
+    moku_engine e = fake_engine();
+    moku_analyst a = { .on = true, .visits = 900, .next = t.root->first_child, .next_visits = 500 };
+    moku_analyst_update(&a, &e, &t, 10.0); // without a delay, as nobody is stepping through these
+    mu_check(sent(&e, "\"maxVisits\":500") && a.node == t.root->first_child);
+    say(&e, "{\"id\":\"1\",\"isDuringSearch\":true,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":100}," OWNER "}");
+    moku_analyst_update(&a, &e, &t, 10.5);
+    mu_check(a.speed == 0.0); // too soon to tell
+    say(&e, "{\"id\":\"1\",\"isDuringSearch\":true,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":300}," OWNER "}");
+    moku_analyst_update(&a, &e, &t, 12.0);
+    mu_check(near((float)a.speed, 150.0f));
+    say(&e, "{\"id\":\"1\",\"isDuringSearch\":false,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":500}," OWNER "}");
+    moku_analyst_update(&a, &e, &t, 15.0);
+    mu_check(near((float)a.speed, 0.8f * 150.0f + 0.2f * 100.0f));
+    mu_check(t.root->first_child->analysis->visits == 500 && t.root->analysis == NULL && sent(&e, ""));
+
+    // a position it knows already is faster, so it doesn't count
+    double speed = a.speed;
+    a.next_visits = 1000;
+    moku_analyst_update(&a, &e, &t, 16.0);
+    mu_check(sent(&e, "\"id\":\"2\""));
+    say(&e, "{\"id\":\"2\",\"isDuringSearch\":false,\"moveInfos\":[],\"rootInfo\":{\"winrate\":0,\"scoreLead\":0,\"visits\":1000}," OWNER "}");
+    moku_analyst_update(&a, &e, &t, 16.1);
+    mu_check(a.speed == speed);
+
+    // and back to the one on screen
+    a.next = NULL;
+    moku_analyst_update(&a, &e, &t, 17.0);
+    mu_check(sent(&e, "\"maxVisits\":900") && a.node == t.root);
     free(e.received);
     moku_tree_free(&t);
     mu_end();
@@ -393,5 +434,6 @@ int main(void) {
     failed += mu_run(test_read_real);
     failed += mu_run(test_ask);
     failed += mu_run(test_interrupted);
+    failed += mu_run(test_next);
     return failed != 0;
 }

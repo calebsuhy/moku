@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel.c`, and `menu.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, and `menu.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -14,16 +14,18 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 | `rules` | rules and komi as game files give them | `tree` |
 | `process` | runs another program with pipes to its input and from its output | |
 | `engine` | runs KataGo and trades lines of text with it | `process` |
-| `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `rules`, `tree`, `board`, `grid` |
+| `analysis` | asks KataGo about one position at a time and keeps its answers in the tree | `engine`, `rules`, `tree`, `board`, `grid` |
+| `review` | decides what KataGo looks at to review a game, and finds the mistakes | `analysis`, `tree` |
 | `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
-| `settings` | what moku remembers between runs, and new games | `io`, `rules`, `sgf`, `tree` |
+| `settings` | what moku remembers between runs, and new games | `io`, `review`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
-| `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit` |
-| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board`, `grid` |
+| `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit`, `board`, `grid` |
+| `report` | draws the review tab | `ui`, `render`, `review`, `tree` |
+| `panel` | draws the panel beside the board and handles what is done in it | `report`, `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
@@ -68,6 +70,12 @@ Each question gets a new number, and an answer only counts if it has the number 
 An answer is checked completely before any of it is used, then stored in the node, from the tree's arena. Coming back to a position shows it again right away, and closing a game frees it with everything else.
 
 A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. Captures from before the setup are added to the komi when the rules count them. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
+
+## Reviewing
+
+A review is only an order in which to ask KataGo about positions: first each one on the line that doesn't have enough visits yet, and then those around the biggest mistakes again. The answers go in the tree like all others, so a review can stop and continue at any time, and the graph and the list are found again from the tree every frame.
+
+A move loses the difference between Black's lead before it and after it, or nothing if it was KataGo's first choice. Both numbers come from separate searches and are a bit off, so among hundreds of moves some always look like mistakes by chance. That is what the second step is for. It can turn up new ones as well, so there is a limit on how many positions it takes.
 
 ## Counting
 

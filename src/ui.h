@@ -5,6 +5,8 @@
 #include <raylib.h>
 #include <stdbool.h>
 
+#include "board.h"
+
 // font sizes in pixels
 #define MOKU_BODY 14.0f
 #define MOKU_SMALL 12.5f
@@ -37,6 +39,9 @@ void moku_ui_text(const char* text, float x, float y, float max, float size, Col
 
 // draws text that ends at x
 void moku_ui_text_right(const char* text, float x, float y, float size, Color color);
+
+// name of a point such as Q16, or pass
+const char* moku_ui_point(const moku_board* b, int p);
 
 // draws a rounded background for a group of things
 void moku_ui_card(Rectangle r);

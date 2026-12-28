@@ -131,6 +131,7 @@ static void apply(moku_tree* t, const moku_change* c, bool forward) {
     else {
         c->node->board = forward ? *c->new_board : *c->old_board;
         c->node->analysis = NULL; // it was about the other position
+        c->node->refused = false;
     }
     t->changed = true;
     if (c->prop == NULL) t->version++;
@@ -489,11 +490,13 @@ bool moku_tree_promote(moku_tree* t) {
 void moku_tree_forget_analysis(moku_tree* t) {
     for (moku_node* node = t->root; node != NULL; node = next_under(node, t->root)) {
         node->analysis = NULL;
+        node->refused = false;
     }
     for (int i = 0; i < t->n_changes; i++) { // and what undo could bring back
         moku_node* top = t->changes[i].node;
         for (moku_node* node = top; node != NULL; node = next_under(node, top)) {
             node->analysis = NULL;
+            node->refused = false;
         }
     }
     t->version++;

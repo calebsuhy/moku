@@ -2,7 +2,7 @@
 
 A Go analysis board for KataGo, written in C with raylib.
 
-moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move. Its Edit tab changes the game. When a game is over, moku counts it.
+moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. It can also go over a whole game and list the biggest mistakes. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move. Its Edit tab changes the game. When a game is over, moku counts it.
 
 ## Building
 
@@ -55,6 +55,16 @@ The Edit tab puts stones, marks, letters, and numbers on the board, chooses who 
 Stones placed after a move, or before moves that are already there, start a new variation, so the moves of the game stay as they were.
 
 Undo takes back moves, stones, marks, and changes to variations. It leaves comments and the game info alone.
+
+## Reviewing a game
+
+The Review tab has KataGo look at every move of the variation on screen. The graph shows Black's win rate and who was ahead by how much, with a red dot on each of the biggest mistakes, and the list below it shows what was played and what KataGo would have played. Click a mistake to go to the position before it, or the graph to go to any move. You can keep looking around the game while the review runs.
+
+More depth takes longer, and finds smaller mistakes. The times are based on how fast KataGo has been on this computer.
+
+A quick look at a move can be off by a few points, so "Double-check the biggest mistakes" gives those a closer look at the end. Until then, their numbers have a ~. A closer look can also show that a move wasn't so bad after all, or turn up another one, so the list can still change. If some are left with a ~ when the review ends, start it again to continue.
+
+A review isn't saved with the game.
 
 ## Counting
 

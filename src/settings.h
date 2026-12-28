@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "dialog.h"
+#include "review.h"
 #include "tree.h"
 
 // what to draw on the board
@@ -28,6 +29,8 @@ typedef struct moku_settings {
     double komi;      // a whole or half number
 
     moku_view view;
+    moku_review_options review;
+    int speed;        // positions katago looked at in a minute, as it was last measured, or 0
 } moku_settings;
 
 // the settings of someone who never changed any

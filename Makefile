@@ -29,7 +29,7 @@ OBJS += build/dialog_linux.o
 endif
 TESTS := $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 # everything that needs neither raylib nor the system's file window
-CORE := $(filter-out src/main.c src/render.c src/ui.c src/panel.c src/menu.c src/dialog_linux.c,$(wildcard src/*.c))
+CORE := $(filter-out src/main.c src/render.c src/ui.c src/panel.c src/report.c src/menu.c src/dialog_linux.c,$(wildcard src/*.c))
 CORE_OBJS := $(patsubst src/%.c,build/test/%.o,$(CORE)) build/test/cJSON.o
 TEST_OBJS := $(patsubst build/%,build/test/%.o,$(TESTS)) $(CORE_OBJS)
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)

@@ -8,6 +8,7 @@
 #include "analysis.h"
 #include "edit.h"
 #include "layout.h"
+#include "report.h"
 #include "score.h"
 #include "settings.h"
 #include "tree.h"
@@ -27,14 +28,23 @@ typedef enum moku_tool {
     MOKU_N_TOOLS
 } moku_tool;
 
+typedef enum moku_tab {
+    MOKU_TAB_ANALYZE,
+    MOKU_TAB_EDIT,
+    MOKU_TAB_REVIEW
+} moku_tab;
+
 typedef struct moku_panel {
     // set these before drawing
     bool waiting;     // whether katago is about to say something about this position
     bool blocked;     // whether a window is in front, so the mouse and keys are not for the panel
     moku_score* score; // the count to show in place of the tabs, or NULL
 
-    bool editing;     // whether the edit tab is chosen
-    int tool;         // the moku_tool, which only counts while editing
+    moku_review* review;
+
+    int tab;          // the moku_tab
+    int tool;         // the moku_tool, which only counts in the edit tab
+    moku_report report;
     bool info;        // set when the button for the game info is clicked
     bool accept;      // set when the button that saves the count is
     bool resume;      // or the one that closes it
@@ -61,9 +71,9 @@ void moku_panel_init(moku_panel* p);
 // width of the panel in a w x h window, or 0 when there is no room for it
 int moku_panel_width(int w, int h);
 
-// draws the panel in area and handles the mouse and keys used in it, which may move the cursor of t and change view; a
+// draws the panel in area and handles the mouse and keys used in it, which may move the cursor of t and change s; a
 // may be NULL, and point is the suggestion under the mouse on the board, or MOKU_NO_POINT
-void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point);
+void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_settings* s, const char* katago, int point);
 
 // does what the tool does at p; not for MOKU_TOOL_MOVE
 void moku_panel_use_tool(const moku_panel* p, moku_tree* t, int point);

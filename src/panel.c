@@ -1,5 +1,4 @@
 #include "panel.h"
-#include "grid.h"
 #include "render.h"
 #include "rules.h"
 #include "setup.h"
@@ -20,14 +19,6 @@ static const float node_size = 22.0f;  // between moves in the tree
 static const float line_height = 19.0f; // of the comment
 static const int max_rows = 6;
 static const float middle = 216.0f;    // height of what is under the tabs
-
-// name of a point such as Q16
-static const char* point_name(const moku_board* b, int p) {
-    if (p == MOKU_NO_POINT) {
-        return "pass";
-    }
-    return TextFormat("%c%d", moku_grid_col_letter(p % b->stride - 1), b->n + 1 - p / b->stride);
-}
 
 // a lead such as B+2.4
 static const char* lead_text(float lead) {
@@ -134,11 +125,11 @@ static void draw_table(moku_panel* p, Rectangle r, const moku_board* b, const mo
         char line[96] = "";
         for (int j = 0; j < move->n_line; j++) {
             size_t length = strlen(line);
-            snprintf(line + length, sizeof(line) - length, "%s ", point_name(b, move->line[j]));
+            snprintf(line + length, sizeof(line) - length, "%s ", moku_ui_point(b, move->line[j]));
         }
         float text_y = y + 3.0f;
         DrawCircleV((Vector2){ x + 5.0f, y + row_height / 2.0f }, 5.0f, moku_render_loss_color(move->lost));
-        moku_ui_text(point_name(b, move->point), x + 16.0f, text_y, 42.0f, MOKU_BODY, MOKU_TEXT);
+        moku_ui_text(moku_ui_point(b, move->point), x + 16.0f, text_y, 42.0f, MOKU_BODY, MOKU_TEXT);
         moku_ui_text(TextFormat("%.1f%%", move->winrate * 100.0f), x + columns[1], text_y, 60.0f, MOKU_BODY, MOKU_TEXT);
         moku_ui_text(lead_text(move->lead), x + columns[2], text_y, 60.0f, MOKU_BODY, MOKU_TEXT);
         moku_ui_text(TextFormat("%.1f", move->lost), x + columns[3], text_y, 60.0f, MOKU_BODY, MOKU_MUTED);
@@ -550,7 +541,7 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const cha
     if (GuiButton((Rectangle){ x + half + gap, y, half, 28.0f }, (moku_tree_passes(t) >= 2) ? "Resume" : "Close")) p->resume = true;
 }
 
-void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {
+void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_settings* s, const char* katago, int point) {
     p->mouse = p->blocked ? (Vector2){ -1.0f, -1.0f } : GetMousePosition();
     float x = area.x + gap;
     float y = area.y + gap;
@@ -565,11 +556,17 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t, katago);
     }
     else {
-        int tab = p->editing;
-        GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 28.0f }, "Analyze;Edit", &tab);
-        p->editing = tab == 1;
-        if (p->editing) draw_tools(p, under, t);
-        else draw_analysis(p, under, t, a, view, katago, point);
+        GuiToggleGroup((Rectangle){ x, y, (width - 4.0f) / 3.0f, 28.0f }, "Analyze;Edit;Review", &p->tab);
+        if (p->tab == MOKU_TAB_REVIEW) {
+            // it takes the place of the tree and the comment
+            p->typing = false;
+            moku_panel_commit(p, t);
+            moku_report_draw(&p->report, (Rectangle){ x, y + tabs, width, area.y + area.height - gap - y - tabs }, p->mouse, t, p->review, &s->review);
+            return;
+        }
+        p->report.typing = 0;
+        if (p->tab == MOKU_TAB_EDIT) draw_tools(p, under, t);
+        else draw_analysis(p, under, t, a, &s->view, katago, point);
     }
     y += tabs + middle + gap;
 

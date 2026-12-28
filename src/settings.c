@@ -15,7 +15,8 @@
 #define FILE_LIMIT 65536 // far more than the settings need
 
 moku_settings moku_settings_default(void) {
-    return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true } };
+    return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
+        .review = { .visits = 100, .mistakes = 5, .check = true } };
 }
 
 bool moku_settings_path(char out[MOKU_PATH_MAX]) {
@@ -78,10 +79,19 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_path(json, "config", s->config);
     double visits = s->visits;
     double size = s->size;
+    double review_visits = s->review.visits;
+    double mistakes = s->review.mistakes;
+    double speed = s->speed;
     read_number(json, "visits", 1, 1000000, 1, &visits);
     read_number(json, "size", 9, 19, 1, &size);
     read_number(json, "komi", -150, 150, 0.5, &s->komi);
+    read_number(json, "review_visits", 1, 1000000, 1, &review_visits);
+    read_number(json, "review_mistakes", 1, MOKU_MISTAKES_MAX, 1, &mistakes);
+    read_number(json, "speed", 0, 1e9, 1, &speed);
     s->visits = (int)visits;
+    s->review.visits = (int)review_visits;
+    s->review.mistakes = (int)mistakes;
+    s->speed = (int)speed;
     if (size == 13.0 || size == 9.0) s->size = (int)size;
     const cJSON* rules = cJSON_GetObjectItemCaseSensitive(json, "rules");
     for (int i = 0; i < MOKU_N_RULES; i++) {
@@ -91,6 +101,7 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_bool(json, "lines", &s->view.lines);
     read_bool(json, "territory", &s->view.territory);
     read_bool(json, "coordinates", &s->view.coordinates);
+    read_bool(json, "review_check", &s->review.check);
     cJSON_Delete(json);
 
     return true;
@@ -123,7 +134,11 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddBoolToObject(json, "suggestions", s->view.suggestions) != NULL
         && cJSON_AddBoolToObject(json, "lines", s->view.lines) != NULL
         && cJSON_AddBoolToObject(json, "territory", s->view.territory) != NULL
-        && cJSON_AddBoolToObject(json, "coordinates", s->view.coordinates) != NULL;
+        && cJSON_AddBoolToObject(json, "coordinates", s->view.coordinates) != NULL
+        && cJSON_AddNumberToObject(json, "review_visits", s->review.visits) != NULL
+        && cJSON_AddNumberToObject(json, "review_mistakes", s->review.mistakes) != NULL
+        && cJSON_AddBoolToObject(json, "review_check", s->review.check) != NULL
+        && cJSON_AddNumberToObject(json, "speed", s->speed) != NULL;
     char* text = ok ? cJSON_Print(json) : NULL;
     cJSON_Delete(json);
     if (text == NULL) {

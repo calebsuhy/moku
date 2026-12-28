@@ -202,7 +202,7 @@ bool moku_analysis_read(moku_analysis* out, const moku_board* b, const char* tex
 }
 
 // puts one line from katago into the tree when it answers the current question
-static void take(moku_analyst* a, moku_tree* t, const char* line) {
+static void take(moku_analyst* a, moku_tree* t, const char* line, double now) {
     if (a->node == NULL) {
         return;
     }
@@ -217,18 +217,26 @@ static void take(moku_analyst* a, moku_tree* t, const char* line) {
 
     moku_analysis read;
     if (cJSON_HasObjectItem(answer, "error")) {
-        a->refused = true;
+        a->node->refused = true;
         a->running = false;
     }
     else if (read_answer(&read, &a->node->board, answer)) {
         a->running = !read.done;
+        double time = now - a->sent;
+        if (a->sent > 0.0 && read.visits > 0 && (read.done || (a->speed == 0.0 && time > 1.0))) {
+            double speed = read.visits / fmax(time, 0.01);
+            a->speed = (a->speed == 0.0) ? speed : 0.8 * a->speed + 0.2 * speed;
+        }
         if (a->node->analysis == NULL) {
             a->node->analysis = moku_arena_push(&t->arena, sizeof(read));
         }
         // after coming back to a position, katago takes a moment to catch up with what it knew
         if (a->node->analysis != NULL && read.visits >= a->node->analysis->visits) {
+            int enough = a->node->analysis->enough;
             *a->node->analysis = read;
+            a->node->analysis->enough = (enough > read.visits) ? enough : read.visits;
         }
+        if (a->node->analysis != NULL && read.done && a->node->analysis->enough < a->asked) a->node->analysis->enough = a->asked;
     }
     cJSON_Delete(answer);
 }
@@ -245,15 +253,17 @@ void moku_analyst_drop(moku_analyst* a, moku_engine* e) {
 void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double now) {
     const char* line;
     while ((line = moku_engine_line(e)) != NULL) {
-        take(a, t, line);
+        take(a, t, line, now);
     }
 
     if (e->state != MOKU_ENGINE_READY) {
         a->node = NULL; // a katago that stopped forgot the question
         return;
     }
-    bool more = !a->running && !a->refused && a->visits > a->asked; // the limit went up after it finished
-    if (a->node != NULL && (!a->on || a->node != t->cursor || a->version != t->version || more)) {
+    moku_node* node = (a->next != NULL) ? a->next : t->cursor;
+    int visits = (a->next != NULL) ? a->next_visits : a->visits;
+    bool more = !a->running && visits > a->asked; // the limit went up after it finished
+    if (a->node != NULL && (!a->on || a->node != node || a->version != t->version || more)) {
         moku_analyst_drop(a, e);
     }
     if (a->seen != t->cursor) {
@@ -261,19 +271,18 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
         a->since = now;
     }
 
-    const moku_analysis* known = t->cursor->analysis;
-    bool done = known != NULL && known->done && known->visits >= a->visits;
-    if (!a->on || a->node != NULL || done || now - a->since < DELAY) {
+    bool done = node->refused || (node->analysis != NULL && node->analysis->enough >= visits);
+    if (!a->on || a->node != NULL || done || (node == t->cursor && now - a->since < DELAY)) {
         return;
     }
-    char* question = moku_analysis_question(t->cursor, a->id + 1, a->visits);
+    char* question = moku_analysis_question(node, a->id + 1, visits);
     if (question != NULL && moku_engine_send(e, question)) {
         a->id++;
-        a->asked = a->visits;
+        a->asked = visits;
         a->version = t->version;
-        a->node = t->cursor;
+        a->node = node;
         a->running = true;
-        a->refused = false;
+        a->sent = (node->analysis == NULL) ? now : 0.0; // a position it has seen before goes faster
     }
     free(question);
 }

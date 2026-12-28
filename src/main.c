@@ -5,6 +5,7 @@
 #include "menu.h"
 #include "panel.h"
 #include "render.h"
+#include "review.h"
 #include "score.h"
 #include "settings.h"
 #include "setup.h"
@@ -14,6 +15,7 @@
 #include <raylib.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // everything the program holds on to
@@ -27,6 +29,7 @@ typedef struct app {
     moku_engine_paths given; // from the command line
     moku_engine engine;
     moku_analyst analyst;
+    moku_review review;
     moku_score score;        // counts while its node is not NULL
 
     moku_settings settings;
@@ -62,7 +65,7 @@ static const char* katago_status(const app* m, bool brief) {
     const moku_analysis* n = m->tree.cursor->analysis;
     if (m->engine.state != MOKU_ENGINE_READY) return states[m->engine.state];
     if (!m->analyst.on) return "paused";
-    if (m->analyst.refused && m->analyst.node == m->tree.cursor) return "can't analyze this position";
+    if (m->tree.cursor->refused) return "can't analyze this position";
     if (n == NULL) return "thinking";
     if (brief) return TextFormat("%d visits%s", n->visits, n->done ? "" : ", thinking");
 
@@ -109,6 +112,7 @@ static bool update_files(app* m) {
         moku_analyst_drop(&m->analyst, &m->engine);
         moku_panel_reset(&m->panel);
         m->score.node = NULL;
+        moku_review_reset(&m->review);
         moku_tree_free(&m->tree);
         m->tree = loaded;
     }
@@ -125,7 +129,7 @@ static bool update_files(app* m) {
 
 static void start_count(app* m) {
     if (m->score.node != m->tree.cursor) moku_score_start(&m->score, &m->tree);
-    m->panel.editing = false; // the count takes the place of the tools
+    m->panel.tab = MOKU_TAB_ANALYZE; // the count takes its place
 }
 
 // keys with ctrl or cmd
@@ -169,7 +173,7 @@ static void read_keys(app* m) {
     }
     if (m->score.node != NULL && m->score.final && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
     if (m->score.node != NULL && IsKeyPressed(KEY_ESCAPE)) m->panel.resume = true;
-    if (m->panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
+    if (m->panel.tab == MOKU_TAB_EDIT && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
         moku_panel_commit(&m->panel, t);
         moku_tree_delete(t);
     }
@@ -180,7 +184,7 @@ static void lay_out(app* m) {
     int screen_w = GetScreenWidth();
     int screen_h = GetScreenHeight();
     m->panel_w = moku_panel_width(screen_w, screen_h - MOKU_MENU_HEIGHT);
-    if (m->panel_w == 0) m->panel.editing = false; // there is nowhere to see the tools
+    if (m->panel_w == 0) m->panel.tab = MOKU_TAB_ANALYZE; // there is nowhere to see the tools
     int bar = MOKU_MENU_HEIGHT + ((m->panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height()));
     int w = screen_w - m->panel_w;
     int h = screen_h - bar;
@@ -193,7 +197,7 @@ static void lay_out(app* m) {
 static void read_mouse(app* m) {
     moku_tree* t = &m->tree;
     Vector2 mouse = GetMousePosition();
-    m->tool = m->panel.editing && m->panel.tool != MOKU_TOOL_MOVE; // which works on every point
+    m->tool = m->panel.tab == MOKU_TAB_EDIT && m->panel.tool != MOKU_TOOL_MOVE; // which works on every point
     m->can_play = false;
     m->p = MOKU_NO_POINT;
     int col;
@@ -226,7 +230,7 @@ static void draw_board(const app* m, const moku_analysis* a) {
     const moku_node* node = m->tree.cursor;
     const moku_board* b = &node->board;
     const moku_view* view = &m->settings.view;
-    const moku_analysis* hints = (moku_tree_passes(&m->tree) >= 2 || m->panel.editing) ? NULL : a;
+    const moku_analysis* hints = (moku_tree_passes(&m->tree) >= 2 || m->panel.tab == MOKU_TAB_EDIT) ? NULL : a;
     const moku_suggestion* hovered = NULL; // on the board, or in the panel's table in the last frame
     for (int i = 0; hints != NULL && i < hints->n_moves; i++) {
         if (i == m->panel.hovered || (m->can_play && hints->moves[i].point == m->p)) hovered = &hints->moves[i];
@@ -267,10 +271,14 @@ static void draw_controls(app* m, const moku_analysis* a) {
     snprintf(status, sizeof(status), "%s", katago_status(m, m->panel_w > 0));
     if (m->panel_w > 0) {
         Rectangle area = { w - (float)m->panel_w, MOKU_MENU_HEIGHT, (float)m->panel_w, (float)(GetScreenHeight() - MOKU_MENU_HEIGHT) };
-        m->panel.waiting = m->analyst.on && m->engine.state == MOKU_ENGINE_READY && !m->analyst.refused;
+        m->panel.waiting = m->analyst.on && m->engine.state == MOKU_ENGINE_READY && !m->tree.cursor->refused;
         m->panel.blocked = m->blocked;
+        m->panel.review = &m->review;
+        m->panel.report.ready = m->engine.state == MOKU_ENGINE_READY;
+        m->panel.report.paused = !m->analyst.on;
+        m->panel.report.speed = m->analyst.speed;
         m->panel.score = (m->score.node != NULL) ? &m->score : NULL;
-        moku_panel_draw(&m->panel, area, &m->tree, a, &m->settings.view, status, m->can_play ? m->p : MOKU_NO_POINT);
+        moku_panel_draw(&m->panel, area, &m->tree, a, &m->settings, status, m->can_play ? m->p : MOKU_NO_POINT);
     }
     else {
         m->panel.hovered = -1;
@@ -295,6 +303,11 @@ static void follow_up(app* m) {
     if (m->item == MOKU_MENU_SAVE_AS) moku_files_save(&m->files, &m->tree, true);
     if (m->item == MOKU_MENU_SETTINGS) m->window.open = true;
     if (m->item == MOKU_MENU_COUNT) start_count(m);
+    if (m->panel.report.start) {
+        m->analyst.on = true;
+        moku_review_start(&m->review, &m->tree);
+    }
+    m->panel.report.start = false;
     if (m->panel.accept && m->score.node != NULL) moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
     if (m->panel.accept || m->panel.resume) m->score.node = NULL;
     m->panel.accept = false;
@@ -309,18 +322,35 @@ static void follow_up(app* m) {
     }
 }
 
+// has katago think about the position on screen, or about the next one of the review
+static void analyze(app* m) {
+    if (!moku_review_update(&m->review, &m->tree)) m->review.running = false; // there is no memory for it
+    m->analyst.visits = m->settings.visits;
+    m->analyst.next = moku_review_next(&m->review, &m->tree, &m->settings.review, &m->analyst.next_visits);
+    moku_engine_poll(&m->engine);
+    moku_analyst_update(&m->analyst, &m->engine, &m->tree, GetTime());
+    int speed = (int)fmin(m->analyst.speed * 60.0, 1e9);
+    if (abs(speed - m->settings.speed) > m->settings.speed / 5) m->settings.speed = speed; // it changes a little all the time
+}
+
 // writes the settings when something changed them, except while their window is open
 static void keep_settings(app* m) {
-    const moku_settings* s = &m->settings;
+    moku_settings* s = &m->settings;
     if (m->window.open || memcmp(s, &m->saved, sizeof(*s)) == 0) {
         return;
     }
     bool moved = strcmp(s->katago, m->saved.katago) != 0 || strcmp(s->model, m->saved.model) != 0 || strcmp(s->config, m->saved.config) != 0;
+    if (moved) {
+        // another network has other opinions, and another speed
+        s->speed = 0;
+        m->analyst.speed = 0.0;
+        moku_tree_forget_analysis(&m->tree);
+        start_engine(m);
+    }
     if (m->remember && !moku_settings_save(s, m->settings_path)) {
         TraceLog(LOG_WARNING, "MOKU: could not save the settings to %s", m->settings_path);
     }
     m->saved = *s;
-    if (moved) start_engine(m);
 }
 
 int main(int argc, char** argv) {
@@ -336,6 +366,7 @@ int main(int argc, char** argv) {
         TraceLog(LOG_WARNING, "MOKU: %s is damaged, so the settings are back to their defaults", m.settings_path);
     }
     m.saved = m.settings;
+    m.analyst.speed = m.settings.speed / 60.0;
     if (!moku_settings_new_game(&m.settings, &m.tree)) {
         return 1; // nothing else is open yet
     }
@@ -350,11 +381,9 @@ int main(int argc, char** argv) {
         m.blocked = m.window.open || m.info.open || moku_files_busy(&m.files);
         m.item = MOKU_MENU_NONE;
         if (!m.blocked && moku_ui_command_held()) read_shortcuts(&m);
-        else if (!m.blocked && !m.panel.typing) read_keys(&m); // they are letters while a comment is being typed
+        else if (!m.blocked && !m.panel.typing && m.panel.report.typing == 0) read_keys(&m); // unless something is being typed
 
-        m.analyst.visits = m.settings.visits;
-        moku_engine_poll(&m.engine);
-        moku_analyst_update(&m.analyst, &m.engine, &m.tree, GetTime());
+        analyze(&m);
 
         lay_out(&m);
         read_mouse(&m);
@@ -383,6 +412,7 @@ int main(int argc, char** argv) {
     moku_dialog_stop(&m.window.dialog);
     moku_engine_stop(&m.engine);
     moku_panel_reset(&m.panel);
+    moku_review_reset(&m.review);
     moku_tree_free(&m.tree);
     moku_render_shutdown();
     CloseWindow();

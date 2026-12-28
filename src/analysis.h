@@ -25,6 +25,7 @@ typedef struct moku_suggestion {
 // what katago thinks of a position
 struct moku_analysis {
     int visits;                    // positions it has looked at
+    int enough;                    // asking for no more visits than this changes nothing, as it can stop before the limit
     bool done;                     // whether it finished
     float winrate;                 // chance that black wins, 0 to 1
     float lead;                    // points black is ahead by
@@ -37,17 +38,20 @@ struct moku_analysis {
 typedef struct moku_analyst {
     bool on;
     int visits;            // when katago stops thinking about a position
+    moku_node* next;       // a position to think about instead of the one on screen, or NULL
+    int next_visits;       // and when to stop thinking about it
+    double speed;          // positions katago looks at in a second, or 0 when it isn't known yet
     moku_node* node;       // the position katago was asked about, or NULL
     bool running;          // whether it is still working on it
-    bool refused;          // whether it said it can't
     int id;                // of the last question
     int asked;             // visits it asked for
+    double sent;           // when it was asked, in seconds, or 0 when the answer won't tell how fast it is
     int version;           // of the tree when it was asked
     const moku_node* seen; // the position on screen
     double since;          // when it got there, in seconds
 } moku_analyst;
 
-// reads katago's answers into the tree and asks about the cursor when needed; call once per frame after the poll
+// reads katago's answers into the tree and asks about the cursor, or the next position, when needed; call once per frame after the poll
 void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double now);
 
 // stops working on the current position; call before its tree is freed

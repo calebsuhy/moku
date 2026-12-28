@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "edit.h"
+#include "grid.h"
 #include "render.h"
 #include "../third_party/raygui.h"
 
@@ -16,6 +17,9 @@ void moku_ui_init(void) {
         GuiSetStyle(DEFAULT, BASE_COLOR_NORMAL + 3 * i, ColorToInt(MOKU_EDGE));
         GuiSetStyle(DEFAULT, TEXT_COLOR_NORMAL + 3 * i, ColorToInt(MOKU_TEXT));
     }
+    GuiSetStyle(DEFAULT, BORDER_COLOR_DISABLED, ColorToInt(MOKU_EDGE));
+    GuiSetStyle(DEFAULT, BASE_COLOR_DISABLED, ColorToInt(MOKU_CARD));
+    GuiSetStyle(DEFAULT, TEXT_COLOR_DISABLED, ColorToInt(MOKU_MUTED));
     GuiSetStyle(TOGGLE, BASE_COLOR_NORMAL, ColorToInt(MOKU_CARD)); // darker when it is not chosen
     GuiSetStyle(LISTVIEW, SCROLLBAR_WIDTH, 10);
     for (int i = 0; i < 3; i++) {
@@ -76,6 +80,13 @@ void moku_ui_text(const char* text, float x, float y, float max, float size, Col
 void moku_ui_text_right(const char* text, float x, float y, float size, Color color) {
     x -= MeasureTextEx(moku_render_font(), text, size, 0.0f).x;
     DrawTextEx(moku_render_font(), text, (Vector2){ x, y }, size, 0.0f, color);
+}
+
+const char* moku_ui_point(const moku_board* b, int p) {
+    if (p == MOKU_NO_POINT) {
+        return "pass";
+    }
+    return TextFormat("%c%d", moku_grid_col_letter(p % b->stride - 1), b->n + 1 - p / b->stride);
 }
 
 void moku_ui_card(Rectangle r) {

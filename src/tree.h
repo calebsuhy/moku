@@ -37,6 +37,7 @@ struct moku_node {
     moku_board board;        // the position after the move
     moku_prop* props;        // everything else the file said about this node, or NULL
     moku_analysis* analysis; // what katago thinks of the position, or NULL
+    bool refused;            // whether katago said it can't analyze it
 };
 
 // a game with all its variations, and the node on screen
