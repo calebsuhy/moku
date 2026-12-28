@@ -1,0 +1,184 @@
+// score tests
+#include "../src/score.h"
+#include "../src/sgf.h"
+#include "miniunit.h"
+
+#include <stdlib.h>
+
+// helpers
+
+static moku_tree parsed(const char* text) {
+    moku_tree t;
+    moku_sgf_error error;
+    if (!moku_sgf_parse(&t, text, &error)) {
+        printf("%s\n", error.message);
+        abort();
+    }
+    return t;
+}
+
+// what katago would say when every point of row is as good as owner, and so on down the board
+static void set_owner(moku_node* node, moku_analysis* a, const float* rows) {
+    *a = (moku_analysis){ 0 };
+    const moku_board* b = &node->board;
+    for (int p = 0; p < b->stride * b->stride; p++) {
+        if (b->cells[p] != MOKU_BORDER) a->owner[p] = rows[p / b->stride - 1];
+    }
+    node->analysis = a;
+}
+
+static bool counts(moku_score* s, const moku_tree* t, const char* expected) {
+    moku_score_update(s, t);
+    bool ok = s->node != NULL && strcmp(moku_score_result(s), expected) == 0;
+    if (!ok) printf("%s instead of %s\n", moku_score_result(s), expected);
+    return ok;
+}
+
+// 5x5 with a black wall on row 2, a white one on row 4, and rows 1, 3, and 5 empty
+#define WALLS "AB[ab][bb][cb][db][eb]AW[ad][bd][cd][dd][ed]"
+
+// tests
+
+static int test_territory(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[5]KM[0.5]RU[Japanese]" WALLS ")");
+    moku_score s;
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "W+0.5")); // territory without katago
+    mu_check(s.territory[MOKU_BLACK] == 5 && s.territory[MOKU_WHITE] == 5 && s.stones[MOKU_BLACK] == 5); // numbers
+    mu_check(s.owner[moku_board_point(&t.root->board, 2, 2)] == MOKU_EMPTY); // the row both touch is nobody's
+
+    // a dead stone is worth its point and a capture
+    int dead = moku_board_point(&t.root->board, 1, 0);
+    moku_tree_free(&t);
+    t = parsed("(;SZ[5]KM[0]RU[Japanese]" WALLS "AW[ba])");
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "W+5")); // alive, it spoils the area
+    moku_score_switch(&s, dead);
+    mu_check(counts(&s, &t, "B+1")); // dead, it is two points
+    mu_check(s.captures[MOKU_BLACK] == 1 && s.stones[MOKU_WHITE] == 5); // captured
+    moku_score_switch(&s, dead);
+    mu_check(counts(&s, &t, "W+5")); // alive again
+    moku_tree_free(&t);
+    mu_end();
+}
+
+static int test_area(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[5]KM[0]RU[Chinese]" WALLS "AW[ba])");
+    moku_score s;
+    moku_score_start(&s, &t);
+    moku_score_update(&s, &t);
+    moku_score_switch(&s, moku_board_point(&t.root->board, 1, 0));
+    mu_check(counts(&s, &t, "0")); // captures don't count, so it is even
+    moku_tree_free(&t);
+
+    // a stone that was captured in the game
+    t = parsed("(;SZ[5]KM[0]RU[Japanese]AW[aa]AB[ba];B[ab])");
+    moku_tree_end(&t);
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "B+24")); // the whole board and a capture
+    moku_tree_free(&t);
+    t = parsed("(;SZ[5]KM[0]RU[Chinese]AW[aa]AB[ba];B[ab])");
+    moku_tree_end(&t);
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "B+25")); // only the board
+    moku_tree_free(&t);
+    mu_end();
+}
+
+static int test_handicap(void) {
+    mu_start();
+    static const char* const rules[] = { "Japanese", "Chinese", "Korean", "AGA", "New Zealand", "Tromp-Taylor" };
+    static const double bonus[] = { 0.5, 3.5, 0.5, 2.5, 0.5, 0.5 };
+    for (int i = 0; i < 6; i++) {
+        char text[128];
+        snprintf(text, sizeof(text), "(;SZ[9]KM[0.5]RU[%s]AB[cc][gg][gc];W[cg])", rules[i]);
+        moku_tree t = parsed(text);
+        moku_tree_end(&t);
+        moku_score s;
+        moku_score_start(&s, &t);
+        moku_score_update(&s, &t);
+        mu_check(s.bonus == bonus[i]); // three stones
+        moku_tree_free(&t);
+    }
+
+    moku_tree t = parsed("(;SZ[5]KM[0]RU[Chinese]" WALLS ")");
+    moku_score s;
+    moku_score_start(&s, &t);
+    moku_score_update(&s, &t);
+    mu_check(s.bonus == 0.0); // a position with white stones is no handicap
+    moku_tree_free(&t);
+    mu_end();
+}
+
+static int test_katago(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[5]KM[0]RU[Japanese]" WALLS "AW[ba])");
+    moku_analysis a;
+    moku_score s;
+    moku_score_start(&s, &t);
+    set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.9f });
+    mu_check(counts(&s, &t, "B+1")); // finds the dead stone
+    set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.8f, -0.9f, -0.9f });
+    mu_check(counts(&s, &t, "B+6")); // gives a point both touch to one
+    set_owner(t.root, &a, (float[]){ 0.2f, 0.9f, 0.1f, -0.9f, -0.9f });
+    mu_check(counts(&s, &t, "W+5")); // an unclear stone lives, and its area is nobody's
+    set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.2f });
+    mu_check(counts(&s, &t, "B+6")); // an area with one color can be nobody's too
+
+    moku_score_switch(&s, moku_board_point(&t.root->board, 0, 4));
+    mu_check(counts(&s, &t, "B+1")); // until it is clicked
+    set_owner(t.root, &a, (float[]){ -0.9f, -0.9f, -0.9f, -0.9f, -0.9f });
+    mu_check(counts(&s, &t, "B+1")); // and then katago leaves it alone
+    moku_score_switch(&s, moku_board_point(&t.root->board, 0, 0));
+    mu_check(counts(&s, &t, "0")); // one point, since the dead stone is between it and the others
+
+    moku_score_start(&s, &t);
+    set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.9f });
+    mu_check(counts(&s, &t, "B+1"));
+    moku_score_switch(&s, moku_board_point(&t.root->board, 1, 0));
+    mu_check(counts(&s, &t, "W+5")); // katago's word on the area goes with the group it was wrong about
+
+    set_owner(t.root, &a, (float[]){ -0.9f, -0.9f, -0.9f, -0.9f, -0.9f });
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "W+24")); // starting again asks katago
+    moku_tree_free(&t);
+    mu_end();
+}
+
+static int test_position(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[5]KM[0]RU[Japanese]" WALLS "AW[ba])");
+    moku_analysis a;
+    set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.9f });
+    moku_tree_pass(&t);
+    moku_tree_pass(&t);
+    moku_score s;
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "B+1")); // uses what katago said before the passes
+    moku_tree_back(&t);
+    moku_score_update(&s, &t);
+    mu_check(s.node == NULL); // stops on another move
+    moku_score_update(&s, &t);
+    mu_check(s.node == NULL); // and stays stopped
+
+    moku_score_start(&s, &t);
+    mu_check(counts(&s, &t, "B+1")); // counts here too
+    moku_tree_forward(&t);
+    moku_tree_delete(&t);
+    moku_score_update(&s, &t);
+    mu_check(s.node == NULL); // stops when the game changes
+    moku_tree_free(&t);
+    mu_end();
+}
+
+int main(void) {
+    int failed = 0;
+    failed += mu_run(test_territory);
+    failed += mu_run(test_area);
+    failed += mu_run(test_handicap);
+    failed += mu_run(test_katago);
+    failed += mu_run(test_position);
+    return failed != 0;
+}

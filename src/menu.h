@@ -16,6 +16,7 @@ typedef enum moku_menu_item {
     MOKU_MENU_OPEN,
     MOKU_MENU_SAVE,
     MOKU_MENU_SAVE_AS,
+    MOKU_MENU_COUNT,
     MOKU_MENU_SETTINGS
 } moku_menu_item;
 

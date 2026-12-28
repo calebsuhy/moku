@@ -8,6 +8,7 @@
 #include "analysis.h"
 #include "edit.h"
 #include "layout.h"
+#include "score.h"
 #include "settings.h"
 #include "tree.h"
 
@@ -30,10 +31,13 @@ typedef struct moku_panel {
     // set these before drawing
     bool waiting;     // whether katago is about to say something about this position
     bool blocked;     // whether a window is in front, so the mouse and keys are not for the panel
+    const moku_score* score; // the count to show in place of the tabs, or NULL
 
     bool editing;     // whether the edit tab is chosen
     int tool;         // the moku_tool, which only counts while editing
     bool info;        // set when the button for the game info is clicked
+    bool accept;      // set when the button that saves the count is
+    bool resume;      // or the one that goes back to playing
 
     Vector2 mouse;    // where it is, or off the screen when blocked
     float winrate;    // the last one shown, or -1

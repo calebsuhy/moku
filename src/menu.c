@@ -12,13 +12,13 @@ static const float row = 38.0f;    // between the rows of the settings
 static const float height = 26.0f; // of buttons and boxes
 
 moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message) {
-    static const char* const labels[] = { "New", "Open", "Save", "Save as" };
-    static const float widths[] = { 50.0f, 54.0f, 50.0f, 70.0f };
+    static const char* const labels[] = { "New", "Open", "Save", "Save as", "Count" };
+    static const float widths[] = { 50.0f, 54.0f, 50.0f, 70.0f, 60.0f };
     DrawRectangleRec((Rectangle){ 0.0f, 0.0f, width, MOKU_MENU_HEIGHT }, MOKU_CARD);
     moku_menu_item item = MOKU_MENU_NONE;
     float x = 10.0f;
     float y = (MOKU_MENU_HEIGHT - height) / 2.0f;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         if (GuiButton((Rectangle){ x, y, widths[i], height }, labels[i])) item = MOKU_MENU_NEW + i;
         x += widths[i] + 6.0f;
     }

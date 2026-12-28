@@ -1,0 +1,44 @@
+// counts the points when a game is over
+#ifndef MOKU_SCORE_H
+#define MOKU_SCORE_H
+
+#include <stdbool.h>
+
+#include "analysis.h"
+#include "board.h"
+#include "tree.h"
+
+// a count of the position on screen; start with { 0 }
+typedef struct moku_score {
+    const moku_node* node;       // the position, or NULL when nothing is being counted
+    int version;                 // of the tree when it started
+    bool chosen;                 // whether the player has corrected it, so katago no longer changes it
+    bool off[MOKU_BOARD_CELLS];  // dead stones, and empty points that are nobody's
+    int likely[MOKU_BOARD_CELLS]; // who katago would give each point to, or MOKU_EMPTY without katago
+
+    // the count, indexed by MOKU_BLACK and MOKU_WHITE
+    int owner[MOKU_BOARD_CELLS]; // whose territory a point is, or MOKU_EMPTY
+    int territory[3];
+    int stones[3];               // living ones
+    int captures[3];             // taken during the game, and dead ones of the opponent
+    double bonus;                // komi, and what white gets for handicap stones
+    double lead;                 // points black is ahead by
+} moku_score;
+
+// starts counting the position on screen
+void moku_score_start(moku_score* s, const moku_tree* t);
+
+// counts again, with what katago thinks by now unless the player has corrected it, and stops when the position on screen
+// is another one; call once per frame
+void moku_score_update(moku_score* s, const moku_tree* t);
+
+// the position with the dead stones taken away
+moku_board moku_score_live(const moku_score* s);
+
+// switches the group at p between dead and alive, or the empty points around p between someone's and nobody's
+void moku_score_switch(moku_score* s, int p);
+
+// the result as game files have it, such as B+3.5, or 0 for a draw; good until the next call
+const char* moku_score_result(const moku_score* s);
+
+#endif

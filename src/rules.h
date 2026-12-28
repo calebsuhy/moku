@@ -10,6 +10,7 @@ typedef struct moku_rule_set {
     const char* name;   // as it goes in game files
     const char* katago; // what katago calls it
     bool captures;      // whether captured stones count
+    int handicap;       // the handicap stone from which on each gives white a point, or 0 for none
 } moku_rule_set;
 
 extern const moku_rule_set moku_rules[MOKU_N_RULES];

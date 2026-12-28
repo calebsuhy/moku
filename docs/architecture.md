@@ -15,14 +15,15 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 | `process` | runs another program with pipes to its input and from its output | |
 | `engine` | runs KataGo and trades lines of text with it | `process` |
 | `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `rules`, `tree`, `board`, `grid` |
+| `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
-| `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis` |
+| `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
 | `settings` | what moku remembers between runs, and new games | `io`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
 | `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit` |
-| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `settings`, `sgf`, `tree`, `board`, `grid` |
+| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board`, `grid` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
@@ -67,6 +68,12 @@ Each question gets a new number, and an answer only counts if it has the number 
 An answer is checked completely before any of it is used, then stored in the node, from the tree's arena. Coming back to a position shows it again right away, and closing a game frees it with everything else.
 
 A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. Captures from before the setup are added to the komi when the rules count them. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
+
+## Counting
+
+A group is dead when KataGo gives its points to the opponent, taken over the whole group, so its stones never disagree. With the dead stones gone, every empty area that touches one color belongs to it. When an area touches both, usually because a border isn't quite closed, KataGo's opinion decides each point, and without KataGo it is nobody's.
+
+The count is redone every frame, so it follows KataGo as it thinks longer. The first correction by the player ends that. It belongs to one position and stops by itself when anything else is on screen.
 
 [cJSON](https://github.com/DaveGamble/cJSON) reads the answers. It is in `third_party`, version 1.7.19, unchanged.
 

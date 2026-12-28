@@ -51,7 +51,7 @@ int moku_panel_width(int w, int h) {
 static void draw_player(const moku_tree* t, int color, Rectangle r) {
     const moku_board* b = &t->cursor->board;
     bool black = color == MOKU_BLACK;
-    bool to_play = b->to_move == color && moku_tree_passes(t) < 2;
+    bool to_play = b->to_move == color;
     Vector2 stone = { r.x + 11.0f, r.y + 18.0f };
     if (to_play) DrawCircleV(stone, 14.0f, MOKU_ACCENT);
     DrawCircleV(stone, 11.0f, black ? BLACK : RAYWHITE);
@@ -99,8 +99,10 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     for (const moku_node* node = t->cursor->first_child; node != NULL; node = node->first_child) {
         last += node->color != MOKU_EMPTY;
     }
-    const char* over = (moku_tree_passes(t) >= 2) ? ", game over" : "";
-    moku_ui_text(TextFormat("Move %d of %d%s", move, last, over), x, y, width, MOKU_SMALL, MOKU_MUTED);
+    char result[32] = "";
+    bool over = moku_tree_passes(t) >= 2;
+    if (over && moku_sgf_info(result, sizeof(result), t, "RE") == 0) strcpy(result, "both passed");
+    moku_ui_text(TextFormat("Move %d of %d%s%s", move, last, over ? ", " : "", result), x, y, width * 0.36f, MOKU_SMALL, MOKU_MUTED);
     if (a != NULL) moku_ui_text_right(lead_text(a->lead), x + width, y, MOKU_SMALL, MOKU_TEXT);
     const char* text = TextFormat("%s, komi %g", moku_rules[moku_rules_find(t->root)].name, moku_rules_komi(t->root));
     float text_width = MeasureTextEx(moku_render_font(), text, MOKU_SMALL, 0.0f).x;
@@ -512,6 +514,39 @@ static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
     if (GuiButton((Rectangle){ x + label + 2.0f * (quarter + space), y, 2.0f * quarter + space, 26.0f }, "Game info")) p->info = true;
 }
 
+// the count, with the buttons that end it
+static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const char* katago) {
+    const moku_score* s = p->score;
+    bool captures = moku_rules[moku_rules_find(t->root)].captures;
+    const int* others = captures ? s->captures : s->stones;
+    const char* names[] = { "Territory", captures ? "Captures" : "Stones", "Komi", "Total" };
+    double values[4][2] = { { s->territory[MOKU_BLACK], s->territory[MOKU_WHITE] }, { others[MOKU_BLACK], others[MOKU_WHITE] }, { 0.0, s->bonus } };
+    moku_ui_card(r);
+    float x = r.x + pad;
+    float y = r.y + pad;
+    float width = r.width - 2.0f * pad;
+    moku_ui_text(moku_score_result(s), x, y, width, 20.0f, MOKU_ACCENT);
+    moku_ui_text_right("Black", x + width * 0.7f, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_text_right("White", x + width, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
+    y += 28.0f;
+    for (int i = 0; i < 4; i++) {
+        moku_ui_text(names[i], x, y, width, MOKU_BODY, MOKU_TEXT);
+        for (int side = 0; side < 2; side++) {
+            moku_ui_text_right(TextFormat("%g", values[i][side]), x + width * (side == 0 ? 0.7f : 1.0f), y, MOKU_BODY, MOKU_TEXT);
+            if (i < 3) values[3][side] += values[i][side];
+        }
+        y += 21.0f;
+    }
+    y += 8.0f;
+    moku_ui_text(TextFormat("KataGo: %s", katago), x, y, width, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_text("Click stones to switch them between dead and alive.", x, y + 18.0f, width, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_text("Click an empty area to count it or leave it out.", x, y + 36.0f, width, MOKU_SMALL, MOKU_MUTED);
+    float half = (width - gap) / 2.0f;
+    y = r.y + r.height - pad - 28.0f;
+    if (GuiButton((Rectangle){ x, y, half, 28.0f }, "Accept")) p->accept = true;
+    if (GuiButton((Rectangle){ x + half + gap, y, half, 28.0f }, "Resume")) p->resume = true;
+}
+
 void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {
     p->mouse = p->blocked ? (Vector2){ -1.0f, -1.0f } : GetMousePosition();
     float x = area.x + gap;
@@ -520,15 +555,20 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a);
     y += 116.0f + gap;
 
-    int tab = p->editing;
-    GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 28.0f }, "Analyze;Edit", &tab);
-    p->editing = tab == 1;
-    y += 28.0f + gap;
-
+    float tabs = 28.0f + gap;
+    Rectangle under = { x, y + tabs, width, middle };
     p->hovered = -1;
-    if (p->editing) draw_tools(p, (Rectangle){ x, y, width, middle }, t);
-    else draw_analysis(p, (Rectangle){ x, y, width, middle }, t, a, view, katago, point);
-    y += middle + gap;
+    if (p->score != NULL) {
+        draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t, katago);
+    }
+    else {
+        int tab = p->editing;
+        GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 28.0f }, "Analyze;Edit", &tab);
+        p->editing = tab == 1;
+        if (p->editing) draw_tools(p, under, t);
+        else draw_analysis(p, under, t, a, view, katago, point);
+    }
+    y += tabs + middle + gap;
 
     // the tree and the comment share the rest
     float rest = area.y + area.height - y - 2.0f * gap;

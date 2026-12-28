@@ -184,7 +184,7 @@ void moku_render_status(const moku_board* b, int move, bool over, const char* ka
 
     const char* turn = "White to move";
     if (over) {
-        turn = "Game over";
+        turn = "Both passed";
     }
     else if (b->to_move == MOKU_BLACK) {
         turn = "Black to move";
@@ -327,5 +327,15 @@ void moku_render_dead(const moku_grid* g, const moku_board* b, const moku_analys
     for (int p = 0; p < b->stride * b->stride; p++) {
         if (b->cells[p] == MOKU_BLACK && a->owner[p] < -0.5f) draw_square(g, p, g->cell * 0.4f, WHITE);
         if (b->cells[p] == MOKU_WHITE && a->owner[p] > 0.5f) draw_square(g, p, g->cell * 0.4f, BLACK);
+    }
+}
+
+void moku_render_score(const moku_grid* g, const moku_score* s) {
+    const moku_board* b = &s->node->board;
+    moku_board live = moku_score_live(s);
+    moku_render_stones(g, &live, MOKU_NO_POINT);
+    for (int p = 0; p < b->stride * b->stride; p++) {
+        if (s->off[p]) moku_render_ghost(g, p, b->cells[p]);
+        if (s->owner[p] != MOKU_EMPTY) draw_square(g, p, g->cell * 0.3f, (s->owner[p] == MOKU_BLACK) ? BLACK : WHITE);
     }
 }

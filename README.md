@@ -2,7 +2,7 @@
 
 A Go analysis board for KataGo, written in C with raylib.
 
-moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move. Its Edit tab changes the game.
+moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move. Its Edit tab changes the game. When a game is over, moku counts it.
 
 ## Building
 
@@ -56,6 +56,12 @@ Stones placed after a move, or before moves that are already there, start a new 
 
 Undo takes back moves, stones, marks, and changes to variations. It leaves comments and the game info alone.
 
+## Counting
+
+After two passes, moku shows which stones KataGo thinks are dead, whose each point is, and the score. Click stones to switch them between dead and alive, and click an empty area to leave it out or count it again. Accept puts the result in the game, and Resume goes back to playing. The Count button does the same at any time, though the score means little before the borders are closed.
+
+Territory and captures count under Japanese and Korean rules, and stones and territory under the others. Points in a seki are nobody's when KataGo sees it that way. Without KataGo, every stone starts out alive.
+
 ## Files and settings
 
 Use the buttons at the top to start, open, and save games, or drag a file onto the window. moku asks before unsaved changes are lost. If a file has several games, only the first one is opened, and saving asks for a new file so the others are kept.
@@ -68,6 +74,8 @@ The settings are in `~/Library/Application Support/moku/settings.json` on a Mac 
 | --- | --- |
 | Click | play a stone |
 | P | pass |
+| C | count the score |
+| Enter, Escape | save the result of the count, or go back to playing |
 | Left, Right | back and forward one move |
 | Up, Down | previous and next variation |
 | Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |

@@ -5,8 +5,10 @@
 #include "menu.h"
 #include "panel.h"
 #include "render.h"
+#include "score.h"
 #include "settings.h"
 #include "setup.h"
+#include "sgf.h"
 #include "tree.h"
 #include "ui.h"
 #include <raylib.h>
@@ -25,6 +27,7 @@ typedef struct app {
     moku_engine_paths given; // from the command line
     moku_engine engine;
     moku_analyst analyst;
+    moku_score score;        // counts while its node is not NULL
 
     moku_settings settings;
     moku_settings saved;     // as they were when they were last written
@@ -105,6 +108,7 @@ static bool update_files(app* m) {
         // a new game replaces the one on screen here and nowhere else
         moku_analyst_drop(&m->analyst, &m->engine);
         moku_panel_reset(&m->panel);
+        m->score.node = NULL;
         moku_tree_free(&m->tree);
         m->tree = loaded;
     }
@@ -117,6 +121,11 @@ static bool update_files(app* m) {
     }
 
     return action != MOKU_QUIT;
+}
+
+static void start_count(app* m) {
+    if (m->score.node == NULL) moku_score_start(&m->score, &m->tree);
+    m->panel.editing = false; // the count takes the place of the tools
 }
 
 // keys with ctrl or cmd
@@ -150,7 +159,13 @@ static void read_keys(app* m) {
     if (moku_ui_key(KEY_DOWN)) moku_tree_next(t);
     if (IsKeyPressed(KEY_HOME)) moku_tree_start(t);
     if (IsKeyPressed(KEY_END)) moku_tree_end(t);
-    if (IsKeyPressed(KEY_P) && moku_tree_passes(t) < 2) moku_tree_pass(t);
+    if (IsKeyPressed(KEY_C)) start_count(m);
+    if (IsKeyPressed(KEY_P)) {
+        if (moku_tree_passes(t) < 2) moku_tree_pass(t);
+        if (moku_tree_passes(t) >= 2) start_count(m);
+    }
+    if (m->score.node != NULL && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
+    if (m->score.node != NULL && IsKeyPressed(KEY_ESCAPE)) m->panel.resume = true;
     if (m->panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
         moku_panel_commit(&m->panel, t);
         moku_tree_delete(t);
@@ -180,10 +195,14 @@ static void read_mouse(app* m) {
     m->p = MOKU_NO_POINT;
     int col;
     int row;
-    if (m->blocked || (moku_tree_passes(t) >= 2 && !m->tool) || !moku_grid_hit(&m->grid, mouse.x, mouse.y, &col, &row)) {
+    if (m->blocked || !moku_grid_hit(&m->grid, mouse.x, mouse.y, &col, &row)) {
         return;
     }
     m->p = moku_board_point(&t->cursor->board, col, row);
+    if (m->score.node != NULL) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) moku_score_switch(&m->score, m->p);
+        return;
+    }
     int to_move = t->cursor->board.to_move;
     m->can_play = !m->tool && moku_tree_can_play(t, to_move, m->p);
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -211,6 +230,10 @@ static void draw_board(const app* m, const moku_analysis* a) {
     }
 
     moku_render_board(&m->grid, view->coordinates);
+    if (m->score.node != NULL) {
+        moku_render_score(&m->grid, &m->score);
+        return;
+    }
     if (a != NULL && view->territory) moku_render_territory(&m->grid, b, a);
     moku_marks marks;
     moku_marks_read(&marks, node);
@@ -243,6 +266,7 @@ static void draw_controls(app* m, const moku_analysis* a) {
         Rectangle area = { w - (float)m->panel_w, MOKU_MENU_HEIGHT, (float)m->panel_w, (float)(GetScreenHeight() - MOKU_MENU_HEIGHT) };
         m->panel.waiting = m->analyst.on && m->engine.state == MOKU_ENGINE_READY && !m->analyst.refused;
         m->panel.blocked = m->blocked;
+        m->panel.score = (m->score.node != NULL) ? &m->score : NULL;
         moku_panel_draw(&m->panel, area, &m->tree, a, &m->settings.view, status, m->can_play ? m->p : MOKU_NO_POINT);
     }
     else {
@@ -251,6 +275,7 @@ static void draw_controls(app* m, const moku_analysis* a) {
     }
 
     const char* message = (GetTime() < m->message_until) ? m->files.message : "";
+    if (m->score.node != NULL && m->panel_w == 0) message = TextFormat("%s, Enter saves it, Escape plays on", moku_score_result(&m->score));
     bool changed = m->tree.changed || m->panel.edit.changed;
     moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message);
     if (clicked != MOKU_MENU_NONE) m->item = clicked;
@@ -264,6 +289,11 @@ static void follow_up(app* m) {
     if (m->item == MOKU_MENU_SAVE) moku_files_save(&m->files, &m->tree, false);
     if (m->item == MOKU_MENU_SAVE_AS) moku_files_save(&m->files, &m->tree, true);
     if (m->item == MOKU_MENU_SETTINGS) m->window.open = true;
+    if (m->item == MOKU_MENU_COUNT) start_count(m);
+    if (m->panel.accept && m->score.node != NULL) moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
+    if (m->panel.accept || m->panel.resume) m->score.node = NULL;
+    m->panel.accept = false;
+    m->panel.resume = false;
     if (m->panel.info) moku_menu_open_info(&m->info, &m->tree);
     m->panel.info = false;
     if (WindowShouldClose()) moku_files_quit(&m->files, &m->tree);
@@ -323,6 +353,7 @@ int main(int argc, char** argv) {
 
         lay_out(&m);
         read_mouse(&m);
+        moku_score_update(&m.score, &m.tree);
 
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);

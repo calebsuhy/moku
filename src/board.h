@@ -34,7 +34,8 @@ void moku_board_init(moku_board* b, int n);
 // cell index of a point, with col and row counted from 0 at the top-left like moku_grid
 int moku_board_point(const moku_board* b, int col, int row);
 
-// fills stones with the group at p and returns its liberties, each empty point counted once; p must hold a stone
+// fills stones with the group at p and returns its liberties, each empty point counted once; at an empty point it finds
+// the empty points connected to p instead, and there are no liberties
 int moku_board_group(const moku_board* b, int p, int stones[static MOKU_BOARD_CELLS], int* n_stones);
 
 // plays color at p, removes what it captures and gives the move to the opponent; returns false and leaves b

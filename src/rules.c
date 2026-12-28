@@ -6,8 +6,8 @@
 #include <stdlib.h>
 
 const moku_rule_set moku_rules[MOKU_N_RULES] = {
-    { "Japanese", "japanese", true }, { "Chinese", "chinese", false }, { "Korean", "korean", true }, { "AGA", "aga", false },
-    { "New Zealand", "new-zealand", false }, { "Tromp-Taylor", "tromp-taylor", false }
+    { "Japanese", "japanese", true, 0 }, { "Chinese", "chinese", false, 1 }, { "Korean", "korean", true, 0 },
+    { "AGA", "aga", false, 2 }, { "New Zealand", "new-zealand", false, 0 }, { "Tromp-Taylor", "tromp-taylor", false, 0 }
 };
 
 int moku_rules_find(const moku_node* root) {

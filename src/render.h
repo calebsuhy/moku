@@ -8,6 +8,7 @@
 #include "analysis.h"
 #include "board.h"
 #include "grid.h"
+#include "score.h"
 #include "setup.h"
 #include "tree.h"
 
@@ -29,13 +30,16 @@ void moku_render_board(const moku_grid* g, bool coordinates);
 // draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT; g and b must have the same n
 void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point);
 
+// draws the stones with the dead ones see-through, and a small square on each point that is someone's
+void moku_render_score(const moku_grid* g, const moku_score* s);
+
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);
 
 // height in pixels of the strip the status needs at the top of the window
 float moku_render_status_height(void);
 
-// draws the move number, whose turn it is (or "Game over" when over is true), both capture counts, and what katago is
+// draws the move number, whose turn it is (or "Both passed" when over is true), both capture counts, and what katago is
 // doing on one line starting at y, made smaller when it doesn't fit
 void moku_render_status(const moku_board* b, int move, bool over, const char* katago, float y);
 
