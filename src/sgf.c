@@ -173,7 +173,8 @@ static bool set_up_root(reader* r, moku_node* root) {
     if (size != NULL) {
         char* end;
         long value = strtol(size->values->text, &end, 10);
-        if (*end != '\0' || value < 2 || value > MOKU_BOARD_MAX) {
+        bool square = *end != ':' || strtol(end + 1, &end, 10) == value; // 19:19 is the same as 19
+        if (!square || *end != '\0' || value < 2 || value > MOKU_BOARD_MAX) {
             return fail(r, "the board size is not supported");
         }
         n = (int)value;

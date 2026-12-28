@@ -104,6 +104,9 @@ static int test_moves(void) {
     mu_check(moku_tree_depth(&t) == 3 && t.cursor->board.to_move == MOKU_WHITE);
     moku_tree_free(&t);
 
+    mu_check(parse(&t, "(;SZ[13:13])") && t.root->board.n == 13);
+    moku_tree_free(&t);
+
     mu_check(parse(&t, "(;)")); // no SZ means 19x19
     mu_check(t.root->board.n == 19 && t.root->first_child == NULL && t.root->props == NULL);
     moku_tree_free(&t);
@@ -286,6 +289,8 @@ static int test_errors(void) {
         { "(;SZ[20])", 1 },
         { "(;SZ[25])", 1 },
         { "(;SZ[9:13])", 1 },
+        { "(;SZ[9:])", 1 },
+        { "(;SZ[9:9:9])", 1 },
         { "(;SZ[nine])", 1 },
         { "(;GM[2]SZ[8])", 1 },                 // another game
     };
