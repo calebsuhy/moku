@@ -189,6 +189,10 @@ static int test_setup(void) {
     mu_check(t.root->first_child->first_child->board.to_move == MOKU_BLACK);
     moku_tree_free(&t);
 
+    mu_check(parse(&t, "(;SZ[9]AB[aa:ac][ca:ea][gg:gg])")); // rectangles one line wide
+    mu_check(cell(t.root, "ac") == MOKU_BLACK && cell(t.root, "ea") == MOKU_BLACK && cell(t.root, "gg") == MOKU_BLACK);
+    moku_tree_free(&t);
+
     const struct {
         const char* text;
         int to_move;
@@ -264,6 +268,8 @@ static int test_errors(void) {
         { "(;SZ[9]\n;B[aa]\n;W[jj])", 3 },      // off a 9x9 board
         { "(;SZ[9]\n;B[ja])", 2 },              // one column too far
         { "(;SZ[9]\n;B[aj])", 2 },              // one row too far
+        { "(;SZ[9]\n;B[Aa])", 2 },              // letters below a
+        { "(;SZ[9]\n;B[aA])", 2 },
         { "(;SZ[9]\n;B[a])", 2 },               // half a point
         { "(;SZ[9]\n;B[aaa])", 2 },             // too long for a point
         { "(;SZ[9]\n;B[aa]W[bb])", 2 },         // two moves in one node
@@ -324,7 +330,7 @@ static int test_size(void) {
     }
     free(text);
 
-    count = 50000; // variations at one node; hangs if adding one gets slower as they pile up
+    count = 50000; // variations at one node
     text = calloc(3 * count + 4, 1);
     memcpy(text, "(;", 2);
     end = text + 2;
