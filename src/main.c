@@ -436,6 +436,7 @@ static void follow_match(app* m) {
         case MOKU_MATCH_REVIEW:
             m->panel.tab = MOKU_TAB_REVIEW;
             moku_review_start(&m->review, t);
+            m->review.running = false; // only to have the game ready there, so the options can be changed first
             break;
     }
     m->panel.action = MOKU_MATCH_NOTHING;

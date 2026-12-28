@@ -91,7 +91,7 @@ static void draw_controls(moku_report* p, Rectangle r, const moku_tree* t, moku_
         time = "";
     }
     else if (progress.visits == 0.0) {
-        snprintf(step, sizeof(step), "Nothing left to review");
+        snprintf(step, sizeof(step), "Every move is already this deep");
         time = "";
     }
 
