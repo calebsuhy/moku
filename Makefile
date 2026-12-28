@@ -38,9 +38,10 @@ build/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# macs warn about sprintf, which cJSON uses
 build/%.o: third_party/%.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -Wno-deprecated-declarations -c $< -o $@
 
 # runs every test program; stops at the first one that fails
 test: $(TESTS)
@@ -67,7 +68,7 @@ build/test/%.o: src/%.c
 
 build/test/%.o: third_party/%.c
 	@mkdir -p $(@D)
-	$(CC) $(TEST_CFLAGS) -c $< -o $@
+	$(CC) $(TEST_CFLAGS) -Wno-deprecated-declarations -c $< -o $@
 
 build/test/%.o: tests/%.c
 	@mkdir -p $(@D)

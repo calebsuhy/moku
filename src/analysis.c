@@ -94,15 +94,17 @@ char* moku_analysis_question(const moku_node* node, int id) {
     if (strcmp(rules, "japanese") == 0 || strcmp(rules, "korean") == 0) {
         komi += b->captures[MOKU_WHITE] - b->captures[MOKU_BLACK]; // earlier captures count here, and are not in the stones
     }
-    char* text = malloc(QUESTION_LENGTH + MOVE_LENGTH * ((size_t)(b->n * b->n) + n_moves));
+    size_t size = QUESTION_LENGTH + MOVE_LENGTH * ((size_t)(b->n * b->n) + n_moves);
+    char* text = malloc(size);
     if (text == NULL) {
         return NULL;
     }
     char* out = text;
-    out += sprintf(out, "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
+    char* end = text + size;
+    out += snprintf(out, (size_t)(end - out), "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
         rules, komi, b->n, b->n);
-    out += sprintf(out, "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", VISITS);
-    out += sprintf(out, "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
+    out += snprintf(out, (size_t)(end - out), "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", VISITS);
+    out += snprintf(out, (size_t)(end - out), "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
     bool stones = false;
     for (int p = 0; p < b->stride * b->stride; p++) {
         if (b->cells[p] == MOKU_BLACK || b->cells[p] == MOKU_WHITE) {
@@ -113,7 +115,7 @@ char* moku_analysis_question(const moku_node* node, int id) {
     if (stones) out--; // no comma after the last one
 
     // the nodes only link backward, so the moves are filled in from the last to the first
-    out += sprintf(out, "],\"moves\":[");
+    out += snprintf(out, (size_t)(end - out), "],\"moves\":[");
     size_t i = n_moves;
     for (const moku_node* move = node; move != base; move = move->parent) {
         if (move->color != MOKU_EMPTY) {
@@ -123,7 +125,7 @@ char* moku_analysis_question(const moku_node* node, int id) {
     }
     out += n_moves * MOVE_LENGTH;
     if (n_moves > 0) out--;
-    sprintf(out, "]}");
+    snprintf(out, (size_t)(end - out), "]}");
 
     return text;
 }
