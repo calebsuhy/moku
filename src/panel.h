@@ -56,6 +56,7 @@ typedef struct moku_panel {
 
     Vector2 mouse;    // where it is, or off the screen when blocked
     float winrate;    // the last one shown, or -1
+    float lead;             // the last one shown
 
     int hovered;      // row of the suggestions under the mouse, or -1
 

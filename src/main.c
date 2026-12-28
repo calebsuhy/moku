@@ -88,16 +88,13 @@ static bool hidden(const app* m) {
     return m->play.on && !m->play.show && m->play.look == MOKU_LOOK_NONE;
 }
 
-// whether katago is there and working, and how many positions it looks at in a second
+// whether katago is there and working
 static const char* engine_status(const app* m) {
     static const char* const states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
     if (m->engine.state != MOKU_ENGINE_READY) return states[m->engine.state];
     if (!m->analyst.on) return "paused";
-    const char* doing = m->analyst.running ? "thinking" : "ready";
-    double speed = m->analyst.speed;
-    if (speed <= 0.0) return doing;
 
-    return (speed < 1000.0) ? TextFormat("%s, %.0f/s", doing, speed) : TextFormat("%s, %.1fk/s", doing, speed / 1000.0);
+    return m->analyst.running ? "thinking" : "ready";
 }
 
 // what katago thinks of the position; brief leaves out what the panel shows elsewhere
@@ -409,7 +406,15 @@ static void draw_controls(app* m, const moku_analysis* a) {
     char katago[96] = "";
     bool ready = m->engine.state == MOKU_ENGINE_READY;
     Color light = (ready && m->analyst.on) ? (Color){ 76, 195, 138, 255 } : (ready || m->engine.state == MOKU_ENGINE_STARTING) ? MOKU_ACCENT : MOKU_BAD;
-    if (m->panel_w > 0) snprintf(katago, sizeof(katago), "KataGo %s", engine_status(m));
+    if (m->panel_w > 0) {
+        // with how often it looked at this position, and how many it looks at in a second
+        const moku_analysis* n = (ready && m->analyst.on && !hidden(m)) ? m->tree.cursor->analysis : NULL;
+        double speed = (ready && m->analyst.on) ? m->analyst.speed : 0.0;
+        char visits[32] = "";
+        if (n != NULL) snprintf(visits, sizeof(visits), ", %d visits", n->visits);
+        snprintf(katago, sizeof(katago), "KataGo %s%s%s", engine_status(m), visits,
+            (speed <= 0.0) ? "" : (speed < 1000.0) ? TextFormat(", %.0f/s", speed) : TextFormat(", %.1fk/s", speed / 1000.0));
+    }
     moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message, katago, light);
     if (clicked != MOKU_MENU_NONE) m->item = clicked;
 }

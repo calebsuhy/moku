@@ -28,7 +28,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
 | `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
-| `report` | draws the review tab | `ui`, `render`, `review`, `tree` |
+| `report` | draws the review tab | `ui`, `font`, `render`, `review`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
 | `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |

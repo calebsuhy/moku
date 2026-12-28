@@ -9,18 +9,20 @@
 
 // font sizes in pixels
 #define MOKU_BODY 14.0f
-#define MOKU_SMALL 12.5f
+#define MOKU_SMALL 12.0f
+#define MOKU_LARGE 21.0f
 
-#define MOKU_BACKGROUND (Color){ 20, 22, 25, 255 }
-#define MOKU_CARD (Color){ 29, 32, 36, 255 }
-#define MOKU_INSET (Color){ 22, 24, 27, 255 }
-#define MOKU_LINE (Color){ 42, 46, 52, 255 } // around a card
-#define MOKU_BUTTON (Color){ 38, 42, 48, 255 }
-#define MOKU_EDGE (Color){ 58, 64, 72, 255 }
-#define MOKU_FAINT (Color){ 98, 105, 115, 255 }
-#define MOKU_TEXT (Color){ 232, 230, 225, 255 }
-#define MOKU_MUTED (Color){ 154, 161, 171, 255 }
-#define MOKU_ACCENT (Color){ 233, 180, 76, 255 }
+#define MOKU_BACKGROUND (Color){ 17, 17, 18, 255 }
+#define MOKU_CARD (Color){ 28, 28, 30, 255 }
+#define MOKU_INSET (Color){ 20, 20, 21, 255 }
+#define MOKU_LINE (Color){ 45, 45, 48, 255 } // between things in a card
+#define MOKU_BUTTON (Color){ 50, 50, 54, 255 }
+#define MOKU_EDGE (Color){ 68, 68, 73, 255 }
+#define MOKU_FAINT (Color){ 106, 106, 112, 255 }
+#define MOKU_TEXT (Color){ 238, 238, 240, 255 }
+#define MOKU_MUTED (Color){ 160, 160, 166, 255 }
+#define MOKU_ACCENT (Color){ 240, 235, 224, 255 } // what is chosen, and where you are; other colors are for what katago says
+#define MOKU_ON_ACCENT (Color){ 20, 20, 21, 255 } // text and marks on it
 
 // gives raygui moku's font and colors; call once after moku_font_init
 void moku_ui_init(void);
@@ -54,6 +56,27 @@ const char* moku_ui_point(const moku_board* b, int p);
 
 // draws a stone that can be seen on a dark background
 void moku_ui_stone(Vector2 center, float radius, int color);
+
+// tabs with a line under the open one; names are separated by ;
+void moku_ui_tabs(Rectangle r, const char* names, int* chosen);
+
+// a dark strip, with a lighter part from there when it has a width
+void moku_ui_strip(Rectangle r, float from, float width);
+
+// a strip to choose one of a few things from
+void moku_ui_choice(Rectangle r, const char* names, int* chosen);
+
+// a box with a tick
+void moku_ui_check(float x, float y, const char* label, bool* value);
+
+// a button; main is for the most important one of a card
+bool moku_ui_button(Rectangle r, const char* text, bool main);
+
+// text between two small buttons, for stepping through values; returns -1 or 1 when one was clicked
+int moku_ui_steps(Rectangle r, const char* less, const char* text, const char* more);
+
+// a view of content that is larger than r, with thin scroll bars; content goes in the view that comes back
+Rectangle moku_ui_scroll(Rectangle r, Rectangle content, Vector2* scroll);
 
 // draws a rounded background for a group of things
 void moku_ui_card(Rectangle r);
