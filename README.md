@@ -37,7 +37,7 @@ Then run `./moku`, or `./moku game.sgf` to open a game.
 | Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |
 | S | new game on the next board size: 19x19, 9x9, or 13x13 |
 | Ctrl+O | reload the file, or `game.sgf` if none was given |
-| Ctrl+S | save to that file, unless it already holds another game |
+| Ctrl+S | save to that file, unless that would erase another game |
 
 On a Mac, Cmd works in place of Ctrl.
 

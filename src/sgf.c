@@ -318,6 +318,11 @@ bool moku_sgf_parse(moku_tree* t, const char* text, moku_sgf_error* error) {
     }
     else if (read_tree(&r, 1)) {
         moku_tree_start(t);
+        while (*r.p != '\0' && *r.p != '(') {
+            advance(&r);
+        }
+        *error = (moku_sgf_error){ r.line, (*r.p == '(') ? "only the first game was opened" : NULL };
+
         return true;
     }
 

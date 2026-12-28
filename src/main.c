@@ -18,7 +18,7 @@ static bool shortcut(int key) {
     return held && IsKeyPressed(key);
 }
 
-// replaces t with the game at path, or keeps t when the file can't be read
+// replaces t with the game at path, or keeps t when the file can't be read; returns whether t is all of the file
 static bool open_game(moku_tree* t, const char* path) {
     moku_tree loaded;
     moku_sgf_error error;
@@ -30,14 +30,17 @@ static bool open_game(moku_tree* t, const char* path) {
     moku_tree_free(t);
     *t = loaded;
     TraceLog(LOG_INFO, "MOKU: opened %s", path);
+    if (error.message != NULL) {
+        TraceLog(LOG_WARNING, "MOKU: %s:%d: %s", path, error.line, error.message);
+    }
 
-    return true;
+    return error.message == NULL;
 }
 
-// saves t to path; own is whether path already holds this game, so another game is never overwritten
+// saves t to path; own is whether path holds this game and nothing else, so other games are never lost
 static bool save_game(const moku_tree* t, const char* path, bool own) {
     if (!own && FileExists(path)) {
-        TraceLog(LOG_WARNING, "MOKU: not saved, %s holds another game", path);
+        TraceLog(LOG_WARNING, "MOKU: not saved, it would erase a game in %s", path);
         return false;
     }
 
@@ -56,7 +59,7 @@ int main(int argc, char** argv) {
     if (!moku_tree_init(&t, sizes[size_i])) {
         return 1; // nothing else is open yet
     }
-    bool own = (argc > 1) && open_game(&t, path); // whether path holds the game on screen
+    bool own = (argc > 1) && open_game(&t, path); // whether path holds only the game on screen
 
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
 // retina screens need the high-dpi flag

@@ -15,6 +15,7 @@ typedef struct moku_sgf_error {
 
 // reads the first game in text into a new tree with the cursor on the root; t must be uninitialized or freed
 // returns false, fills error, and leaves t empty when text is not a go game this program can hold
+// error->message is NULL on success, unless there are more games after the first, which saving t would lose
 bool moku_sgf_parse(moku_tree* t, const char* text, moku_sgf_error* error);
 
 // moku_sgf_parse on the contents of the file at path

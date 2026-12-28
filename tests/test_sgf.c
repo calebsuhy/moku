@@ -159,6 +159,10 @@ static int test_variations(void) {
 
     mu_check(parse(&t, "(;SZ[9];B[aa])(;SZ[13];B[bb])")); // a file can hold several games; the first one counts
     mu_check(t.root->board.n == 9 && t.root->next_sibling == NULL);
+    mu_check(error.message != NULL && error.line == 1); // the caller has to know there was more
+    moku_tree_free(&t);
+
+    mu_check(parse(&t, "(;SZ[9])\n\nthanks for the game\n") && error.message == NULL);
     moku_tree_free(&t);
     mu_end();
 }
