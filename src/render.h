@@ -12,15 +12,6 @@
 #include "setup.h"
 #include "tree.h"
 
-// loads the label font; call once after InitWindow
-void moku_render_init(void);
-
-// frees what moku_render_init loaded; call once before CloseWindow
-void moku_render_shutdown(void);
-
-// the label font, for drawing text elsewhere
-Font moku_render_font(void);
-
 // color for a move that loses this many points, from green to red
 Color moku_render_loss_color(float lost);
 

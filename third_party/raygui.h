@@ -5780,6 +5780,16 @@ static void GuiDrawText(const char *text, Rectangle textBounds, int alignment, C
 // Gui draw rectangle using default raygui plain style with borders
 static void GuiDrawRectangle(Rectangle rec, int borderWidth, Color borderColor, Color color)
 {
+#if defined(RAYGUI_CORNER) // changed for moku: round corners with this radius
+    float smallest = (rec.width < rec.height)? rec.width : rec.height;
+    float roundness = (smallest > 4.0f*RAYGUI_CORNER)? 2.0f*RAYGUI_CORNER/smallest : 0.5f;
+    Rectangle outer = { (float)(int)rec.x, (float)(int)rec.y, (float)(int)rec.width, (float)(int)rec.height };
+    Rectangle inner = { outer.x + borderWidth, outer.y + borderWidth, outer.width - 2*borderWidth, outer.height - 2*borderWidth };
+    if (color.a > 0) DrawRectangleRounded(outer, roundness, 6, GuiFade(color, guiAlpha));
+    if (borderWidth > 0) DrawRectangleRoundedLinesEx(inner, roundness, 6, (float)borderWidth, GuiFade(borderColor, guiAlpha));
+    return;
+#endif
+
     if (color.a > 0)
     {
         // Draw rectangle filled with color

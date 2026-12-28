@@ -1,4 +1,5 @@
 #include "panel.h"
+#include "font.h"
 #include "render.h"
 #include "rules.h"
 #include "setup.h"
@@ -45,7 +46,7 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
     bool to_play = b->to_move == color;
     Vector2 stone = { r.x + 11.0f, r.y + 18.0f };
     if (to_play) DrawCircleV(stone, 14.0f, MOKU_ACCENT);
-    DrawCircleV(stone, 11.0f, black ? BLACK : RAYWHITE);
+    moku_ui_stone(stone, 11.0f, color);
 
     char name[128];
     char rank[128];
@@ -54,7 +55,7 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
     bool ranked = moku_sgf_info(rank, sizeof(rank), t, black ? "BR" : "WR") > 0;
     snprintf(full, sizeof(full), "%s%s%s", name, ranked ? " " : "", ranked ? rank : "");
     float x = r.x + 34.0f;
-    moku_ui_text(full, x, r.y, r.width - 34.0f, MOKU_BODY, MOKU_TEXT);
+    moku_ui_title(full, x, r.y, r.width - 34.0f, MOKU_BODY, MOKU_TEXT);
     bool passed = t->cursor->color == color && t->cursor->point == MOKU_NO_POINT;
     const char* info = TextFormat("%d capture%s%s", b->captures[color], (b->captures[color] == 1) ? "" : "s",
         to_play ? ", to play" : passed ? ", passed" : "");
@@ -71,19 +72,22 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     draw_player(t, MOKU_WHITE, (Rectangle){ x + width / 2.0f + 6.0f, y, width / 2.0f - 6.0f, 36.0f });
 
     y += 46.0f;
-    DrawRectangleRec((Rectangle){ x, y, width, 20.0f }, MOKU_INSET);
+    Rectangle bar = { x, y, width, 20.0f };
+    DrawRectangleRounded(bar, 0.5f, 6, MOKU_INSET);
     if (a != NULL) p->winrate = a->winrate;
     if (a != NULL || (p->waiting && p->winrate >= 0.0f)) {
         // without its numbers, the last bar stays up until katago answers, so it doesn't blink on every step
-        DrawRectangleRec((Rectangle){ x, y, width * p->winrate, 20.0f }, BLACK);
-        DrawRectangleRec((Rectangle){ x + width * p->winrate, y, width * (1.0f - p->winrate), 20.0f }, RAYWHITE);
+        DrawRectangleRounded(bar, 0.5f, 6, (Color){ 236, 232, 222, 255 });
+        BeginScissorMode((int)x, (int)y, (int)(width * p->winrate), 20);
+        DrawRectangleRounded(bar, 0.5f, 6, (Color){ 15, 16, 18, 255 });
+        EndScissorMode();
     }
     if (a != NULL) {
         // each number goes on its own color, unless there is no room for it there
         if (a->winrate > 0.2f) moku_ui_text(TextFormat("B %.1f%%", a->winrate * 100.0f), x + 8.0f, y + 3.0f, width, MOKU_SMALL, RAYWHITE);
         if (a->winrate < 0.8f) moku_ui_text_right(TextFormat("%.1f%% W", (1.0f - a->winrate) * 100.0f), x + width - 8.0f, y + 3.0f, MOKU_SMALL, BLACK);
     }
-    DrawRectangleLinesEx((Rectangle){ x, y, width, 20.0f }, 1.0f, MOKU_EDGE);
+    DrawRectangleRoundedLinesEx(bar, 0.5f, 6, 1.0f, MOKU_EDGE);
 
     y += 28.0f;
     int move = moku_tree_depth(t);
@@ -97,7 +101,7 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     moku_ui_text(TextFormat("Move %d of %d%s%s", move, last, over ? ", " : "", result), x, y, width * 0.36f, MOKU_SMALL, MOKU_MUTED);
     if (a != NULL) moku_ui_text_right(lead_text(a->lead), x + width, y, MOKU_SMALL, MOKU_TEXT);
     const char* text = TextFormat("%s, komi %g", moku_rules[moku_rules_find(t->root)].name, moku_rules_komi(t->root));
-    float text_width = MeasureTextEx(moku_render_font(), text, MOKU_SMALL, 0.0f).x;
+    float text_width = MeasureTextEx(moku_font(), text, MOKU_SMALL, 0.0f).x;
     moku_ui_text(text, x + (width - text_width) / 2.0f, y, width, MOKU_SMALL, MOKU_MUTED);
 }
 
@@ -213,8 +217,8 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
                 DrawRectangleV((Vector2){ center.x - 4.0f, center.y - 4.0f }, (Vector2){ 8.0f, 8.0f }, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
                 continue;
             }
-            DrawCircleV(center, (node->color == MOKU_EMPTY) ? 4.0f : 7.0f, MOKU_MUTED);
-            if (node->color != MOKU_EMPTY) DrawCircleV(center, 6.0f, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
+            if (node->color == MOKU_EMPTY) DrawCircleV(center, 4.0f, MOKU_MUTED);
+            moku_ui_stone(center, 6.0f, node->color);
         }
     }
     EndScissorMode();
@@ -365,7 +369,8 @@ static void draw_comment(moku_panel* p, Rectangle r, moku_tree* t) {
     p->edit_scroll = fminf(fmaxf(p->edit_scroll, 0.0f), lowest);
     top = box.y + 6.0f - p->edit_scroll;
 
-    DrawRectangleRec(box, MOKU_INSET);
+    float roundness = 10.0f / fminf(box.width, box.height);
+    DrawRectangleRounded(box, roundness, 6, MOKU_INSET);
     BeginScissorMode((int)box.x, (int)box.y, (int)box.width, (int)box.height);
     int from;
     int to;
@@ -382,7 +387,7 @@ static void draw_comment(moku_panel* p, Rectangle r, moku_tree* t) {
             if (p->typing && i >= from && i < to) {
                 DrawRectangleRec((Rectangle){ glyph_x, y, fmaxf(width, 4.0f), line_height }, MOKU_EDGE);
             }
-            if (c != '\n') DrawTextCodepoint(moku_render_font(), c, (Vector2){ glyph_x, y + 2.0f }, MOKU_BODY, MOKU_TEXT);
+            if (c != '\n') DrawTextCodepoint(moku_font(), c, (Vector2){ glyph_x, y + 2.0f }, MOKU_BODY, MOKU_TEXT);
             glyph_x += width;
             i = after;
         }
@@ -397,7 +402,7 @@ static void draw_comment(moku_panel* p, Rectangle r, moku_tree* t) {
         float bar_y = box.y + 4.0f + (track - handle) * p->edit_scroll / lowest;
         DrawRectangleRec((Rectangle){ box.x + box.width - 7.0f, bar_y, 4.0f, handle }, MOKU_EDGE);
     }
-    DrawRectangleLinesEx(box, 1.0f, p->typing ? MOKU_ACCENT : MOKU_EDGE);
+    DrawRectangleRoundedLinesEx(box, roundness, 6, 1.0f, p->typing ? MOKU_ACCENT : MOKU_EDGE);
 }
 
 // what katago says, what to show of it on the board, and the suggestions
@@ -410,11 +415,11 @@ static void draw_analysis(moku_panel* p, Rectangle r, const moku_tree* t, const 
     const char* labels[] = { "Suggestions", "Lines", "Territory", "Coordinates" };
     bool* values[] = { &view->suggestions, &view->lines, &view->territory, &view->coordinates };
     float space = width - 2.0f; // what is left between them
-    for (int i = 0; i < 4; i++) space -= 24.0f + MeasureTextEx(moku_render_font(), labels[i], MOKU_BODY, 0.0f).x;
+    for (int i = 0; i < 4; i++) space -= 24.0f + MeasureTextEx(moku_font(), labels[i], MOKU_BODY, 0.0f).x;
     float box_x = x + 2.0f;
     for (int i = 0; i < 4; i++) {
         GuiCheckBox((Rectangle){ box_x, y, 16.0f, 16.0f }, labels[i], values[i]);
-        box_x += 24.0f + MeasureTextEx(moku_render_font(), labels[i], MOKU_BODY, 0.0f).x + space / 3.0f;
+        box_x += 24.0f + MeasureTextEx(moku_font(), labels[i], MOKU_BODY, 0.0f).x + space / 3.0f;
     }
     y += 16.0f + gap;
 
@@ -438,8 +443,8 @@ void moku_panel_use_tool(const moku_panel* p, moku_tree* t, int point) {
 // the picture on a tool's button
 static void draw_tool(int tool, Vector2 pos) {
     switch (tool) {
-        case MOKU_TOOL_BLACK: DrawCircleV(pos, 8.0f, MOKU_MUTED); DrawCircleV(pos, 7.0f, BLACK); break;
-        case MOKU_TOOL_WHITE: DrawCircleV(pos, 8.0f, RAYWHITE); break;
+        case MOKU_TOOL_BLACK:
+        case MOKU_TOOL_WHITE: moku_ui_stone(pos, 8.0f, (tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : MOKU_WHITE); break;
         case MOKU_TOOL_ERASE: DrawRing(pos, 6.5f, 8.0f, 0.0f, 360.0f, 24, MOKU_MUTED); break;
         case MOKU_TOOL_TRIANGLE: moku_render_mark(MOKU_TRIANGLE, pos, 8.0f, MOKU_TEXT); break;
         case MOKU_TOOL_SQUARE: moku_render_mark(MOKU_SQUARE, pos, 8.0f, MOKU_TEXT); break;
@@ -523,7 +528,7 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const cha
     GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 26.0f }, "Estimate;Final", &kind);
     s->final = kind == 1;
     y += 34.0f;
-    moku_ui_text(moku_score_result(s), x, y, width, 20.0f, MOKU_ACCENT);
+    moku_ui_title(moku_score_result(s), x, y, width, 20.0f, MOKU_ACCENT);
     moku_ui_text_right("Black", x + width * 0.7f, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
     moku_ui_text_right("White", x + width, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
     y += 28.0f;

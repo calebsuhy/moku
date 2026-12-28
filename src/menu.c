@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "font.h"
 #include "rules.h"
 #include "sgf.h"
 #include "ui.h"
@@ -150,6 +151,7 @@ void moku_menu_info(moku_info_window* w, moku_tree* t) {
     for (int i = 0; i < MOKU_INFO_FIELDS; i++) {
         moku_ui_text(labels[i], x, y + 6.0f, indent, MOKU_BODY, MOKU_TEXT);
         Rectangle box = { x + indent, y, r.width - 2.0f * pad - indent, height };
+        moku_font_need(w->text[i]);
         if (GuiTextBox(box, w->text[i], MOKU_INFO_MAX, w->typing == i)) w->typing = (w->typing == i) ? -1 : i;
         y += row;
     }

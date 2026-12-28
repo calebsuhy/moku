@@ -192,7 +192,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
     moku_ui_card(r);
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
-    moku_ui_text("Biggest mistakes", x, r.y + 13.0f, width, MOKU_BODY, MOKU_TEXT);
+    moku_ui_title("Biggest mistakes", x, r.y + 13.0f, width, MOKU_BODY, MOKU_TEXT);
     draw_number(p, (Rectangle){ x + 118.0f, r.y + 8.0f, 36.0f, 24.0f }, 2, MOKU_MISTAKES_MAX, &o->mistakes);
     GuiToggleGroup((Rectangle){ x + width - 154.0f, r.y + 8.0f, 50.0f, 24.0f }, "Both;Black;White", &p->player);
     for (int i = 0; i < 4; i++) moku_ui_text(titles[i], x + columns[i], r.y + 38.0f, width, MOKU_SMALL, MOKU_MUTED);
@@ -223,7 +223,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
         float lost = moku_analysis_lost(node);
         float y = row.y + 4.0f;
         moku_ui_text(TextFormat("%d", number), x, y, 40.0f, MOKU_BODY, MOKU_TEXT);
-        DrawCircleV((Vector2){ x + 44.0f, row.y + row_height / 2.0f }, 6.0f, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
+        moku_ui_stone((Vector2){ x + 44.0f, row.y + row_height / 2.0f }, 6.0f, node->color);
         moku_ui_text(moku_ui_point(&node->board, node->point), x + columns[1], y, 50.0f, MOKU_BODY, MOKU_TEXT);
         if (before->analysis->n_moves > 0) {
             moku_ui_text(moku_ui_point(&node->board, before->analysis->moves[0].point), x + columns[2], y, 50.0f, MOKU_BODY, MOKU_TEXT);
@@ -231,7 +231,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
         moku_ui_text(TextFormat("%s%.1f", exact ? "" : "~", lost), x + columns[3], y, 50.0f, MOKU_BODY, MOKU_TEXT);
         if (moku_review_find(review, node) == -1) moku_ui_text_right("taken back", x + width - 4.0f, y + 1.0f, MOKU_SMALL, MOKU_MUTED);
         float bar = longest * lost / moku_analysis_lost(mistakes[0]);
-        DrawRectangleRec((Rectangle){ x + columns[3] + 52.0f, row.y + 8.0f, bar, 8.0f }, moku_render_loss_color(lost));
+        DrawRectangleRounded((Rectangle){ x + columns[3] + 52.0f, row.y + 8.0f, bar, 8.0f }, 1.0f, 6, moku_render_loss_color(lost));
     }
     EndScissorMode();
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, and `menu.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, and `menu.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -20,15 +20,17 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 | `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
-| `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
+| `art` | paints the wood, stones, and shadows once, and draws them | `board` |
+| `font` | the fonts, and adding the Chinese, Japanese, and Korean characters a game needs | `tree` |
+| `render` | draws the board, stones, marks, analysis, and status line | `art`, `font`, `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
 | `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
-| `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit`, `board`, `grid` |
+| `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
 | `report` | draws the review tab | `ui`, `render`, `review`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
-| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
-| `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `files`, `settings`, `rules`, `sgf`, `dialog` |
+| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
+| `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
 ## The game tree

@@ -46,7 +46,7 @@ Click a move in the tree to go to it, and scroll to see the rest. Click the comm
 
 The panel is hidden when the window is too small for it.
 
-Chinese, Japanese, and Korean text shows as question marks for now, but is saved as it was.
+Chinese, Japanese, and Korean text shows as question marks in files that aren't in UTF-8, which many older ones aren't, but is saved as it was.
 
 ## Editing
 
@@ -131,4 +131,4 @@ On a Mac, Cmd works in place of Ctrl.
 
 ## License
 
-MIT. The DejaVu font in `assets/fonts` has its own license next to it, and so do cJSON and raygui in `third_party`, inside their source.
+MIT. The fonts in `assets/fonts`, Inter and Droid Sans Fallback, have their own licenses next to them, and so do cJSON and raygui in `third_party`, inside their source.

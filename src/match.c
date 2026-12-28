@@ -73,7 +73,7 @@ static moku_match_action draw_bad(Rectangle row, const moku_play* p) {
     bool black = p->color == MOKU_BLACK;
     float before = p->at->parent->analysis->winrate * 100.0f;
     float after = p->at->analysis->winrate * 100.0f;
-    moku_ui_text(TextFormat("That move loses about %.0f points", moku_analysis_lost(p->at)), row.x, row.y, row.width, 18.0f, MOKU_ACCENT);
+    moku_ui_title(TextFormat("That move loses about %.0f points", moku_analysis_lost(p->at)), row.x, row.y, row.width, 18.0f, MOKU_ACCENT);
     moku_ui_text(TextFormat("Your win rate went from %.0f%% to %.0f%%", black ? before : 100.0f - before, black ? after : 100.0f - after),
         row.x, row.y + 26.0f, row.width, MOKU_BODY, MOKU_TEXT);
 
@@ -96,7 +96,7 @@ static moku_match_action draw_game(moku_match* m, Rectangle row, moku_play* p, m
     if (away && t->cursor->board.to_move != p->color) status = "This is an earlier move";
     if (p->at->refused) status = "KataGo can't analyze this position";
     if (m->katago != NULL) status = m->katago;
-    moku_ui_text(TextFormat("You are %s, and KataGo is %s", (p->color == MOKU_BLACK) ? "Black" : "White", moku_play_rank(p->rank)),
+    moku_ui_title(TextFormat("You are %s, and KataGo is %s", (p->color == MOKU_BLACK) ? "Black" : "White", moku_play_rank(p->rank)),
         row.x, row.y, row.width, MOKU_BODY, MOKU_TEXT);
     moku_ui_text(status, row.x, row.y + 22.0f, row.width, MOKU_BODY, MOKU_ACCENT);
 
@@ -136,7 +136,7 @@ moku_match_action moku_match_draw(moku_match* m, Rectangle area, moku_play* p, m
 
     char result[32];
     bool known = moku_sgf_info(result, sizeof(result), t, "RE") > 0;
-    moku_ui_text(known ? TextFormat("The game is over: %s", result) : "The game is over", row.x, row.y, row.width, 18.0f, MOKU_ACCENT);
+    moku_ui_title(known ? TextFormat("The game is over: %s", result) : "The game is over", row.x, row.y, row.width, 18.0f, MOKU_ACCENT);
     row.y += 36.0f;
     row.height = 30.0f;
     bool review = button(row, 0, 2, "Review it");

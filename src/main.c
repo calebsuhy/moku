@@ -1,6 +1,8 @@
 #include "analysis.h"
+#include "art.h"
 #include "engine.h"
 #include "files.h"
+#include "font.h"
 #include "grid.h"
 #include "menu.h"
 #include "panel.h"
@@ -121,7 +123,8 @@ static void open_window(void) {
     SetWindowMinSize(480, 480);
     SetExitKey(KEY_NULL); // escape is for leaving things inside the window
     SetTargetFPS(60);
-    moku_render_init();
+    moku_font_init();
+    moku_art_init();
     moku_ui_init();
 }
 
@@ -151,6 +154,7 @@ static bool update_files(app* m) {
         moku_review_reset(&m->review);
         moku_tree_free(&m->tree);
         m->tree = loaded;
+        moku_font_need_all(&m->tree);
         m->play = (moku_play){ 0 };
         if (action == MOKU_NEW && m->starting) start_game(m, true);
     }
@@ -490,6 +494,7 @@ int main(int argc, char** argv) {
         read_mouse(&m);
         moku_score_update(&m.score, &m.tree);
 
+        moku_ui_update();
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);
         const moku_analysis* a = (m.analyst.on && !hidden(&m)) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
@@ -516,7 +521,8 @@ int main(int argc, char** argv) {
     moku_panel_reset(&m.panel);
     moku_review_reset(&m.review);
     moku_tree_free(&m.tree);
-    moku_render_shutdown();
+    moku_art_shutdown();
+    moku_font_shutdown();
     CloseWindow();
     return 0;
 }
