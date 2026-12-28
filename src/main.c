@@ -1,9 +1,12 @@
+#include "engine.h"
 #include "grid.h"
 #include "render.h"
 #include "sgf.h"
 #include "tree.h"
 #include <raylib.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 // true on the press and again on each repeat while the key is held
 static bool key_step(int key) {
@@ -51,7 +54,20 @@ static bool save_game(const moku_tree* t, const char* path, bool own) {
 }
 
 int main(int argc, char** argv) {
-    const char* path = (argc > 1) ? argv[1] : "game.sgf"; // what ctrl+o opens and ctrl+s saves
+    const char* file = NULL; // the game given on the command line
+    moku_engine_paths paths = { 0 };
+    for (int i = 1; i < argc; i++) {
+        bool more = i + 1 < argc;
+        if (more && strcmp(argv[i], "--katago") == 0) paths.katago = argv[++i];
+        else if (more && strcmp(argv[i], "--model") == 0) paths.model = argv[++i];
+        else if (more && strcmp(argv[i], "--config") == 0) paths.config = argv[++i];
+        else if (strncmp(argv[i], "--", 2) != 0) file = argv[i];
+        else {
+            fprintf(stderr, "usage: moku [--katago path] [--model path] [--config path] [game.sgf]\n");
+            return 1;
+        }
+    }
+    const char* path = (file != NULL) ? file : "game.sgf"; // what ctrl+o opens and ctrl+s saves
     int sizes[3] = { 19, 9, 13 };
     int size_i = 0;
 
@@ -59,7 +75,7 @@ int main(int argc, char** argv) {
     if (!moku_tree_init(&t, sizes[size_i])) {
         return 1; // nothing else is open yet
     }
-    bool own = (argc > 1) && open_game(&t, path); // whether path holds only the game on screen
+    bool own = (file != NULL) && open_game(&t, path); // whether path holds only the game on screen
 
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
 // retina screens need the high-dpi flag
@@ -71,7 +87,16 @@ int main(int argc, char** argv) {
     SetTargetFPS(60);
     moku_render_init();
 
+    const char* states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
+    moku_engine engine = { 0 };
+    moku_engine_start(&engine, &paths);
+
     while (!WindowShouldClose()) {
+        // katago
+        if (IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
+        moku_engine_poll(&engine);
+        while (moku_engine_line(&engine) != NULL) {} // nothing is asked yet, so there are no answers to use
+
         // files and board size
         if (shortcut(KEY_O)) {
             own = open_game(&t, path);
@@ -138,11 +163,12 @@ int main(int argc, char** argv) {
         if (can_play) {
             moku_render_ghost(&g, col, row, b->to_move);
         }
-        moku_render_status(b, moku_tree_depth(&t), moku_tree_passes(&t) >= 2);
+        moku_render_status(b, moku_tree_depth(&t), moku_tree_passes(&t) >= 2, states[engine.state]);
 
         EndDrawing();
     }
 
+    moku_engine_stop(&engine);
     moku_tree_free(&t);
     moku_render_shutdown();
     CloseWindow();

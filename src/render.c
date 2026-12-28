@@ -151,7 +151,7 @@ float moku_render_status_height(void) {
     return status_size() * 2.0f; // the text plus half its height above and below
 }
 
-void moku_render_status(const moku_board* b, int move, bool over) {
+void moku_render_status(const moku_board* b, int move, bool over, const char* katago) {
     float size = status_size();
     Vector2 pos = { size * 0.6f, size * 0.5f }; // inset from the top-left corner
 
@@ -162,7 +162,8 @@ void moku_render_status(const moku_board* b, int move, bool over) {
     else if (b->to_move == MOKU_BLACK) {
         turn = "Black to move";
     }
-    const char* text = TextFormat("Move %d -- %s -- Captures: Black %d, White %d", move, turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE]);
+    const char* text = TextFormat("Move %d -- %s -- Captures: Black %d, White %d -- KataGo: %s",
+        move, turn, b->captures[MOKU_BLACK], b->captures[MOKU_WHITE], katago);
     DrawTextEx(label_font, text, pos, size, 0.0f, RAYWHITE);
 }
 
