@@ -257,8 +257,9 @@ static bool read_node(reader* r) {
         return false;
     }
     if (move != NULL) {
-        // a move in the root gets its own node
-        if (is_root && !moku_tree_append(t, MOKU_EMPTY, MOKU_NO_POINT, &node->board)) {
+        // a move in the root or after stones that were set up gets its own node
+        bool shared = is_root || node->board.hash != node->parent->board.hash;
+        if (shared && !moku_tree_append(t, MOKU_EMPTY, MOKU_NO_POINT, &node->board)) {
             return fail(r, "out of memory");
         }
         if (!apply_move(r, (move->id[0] == 'B') ? MOKU_BLACK : MOKU_WHITE, move->values->text)) {

@@ -216,6 +216,22 @@ static int test_setup(void) {
     mu_end();
 }
 
+// a move and added stones in one node become two nodes
+static int test_shared_node(void) {
+    mu_start();
+    moku_tree t;
+    mu_check(parse(&t, "(;SZ[9];B[aa]C[hi];W[cc]AB[bb]C[both])"));
+    moku_tree_end(&t);
+    mu_check(is_move(t.cursor, MOKU_WHITE, "cc") && cell(t.cursor, "bb") == MOKU_BLACK);
+    mu_check(t.cursor->parent->color == MOKU_EMPTY && cell(t.cursor->parent, "bb") == MOKU_BLACK);
+    mu_check(cell(t.cursor->parent, "cc") == MOKU_EMPTY && moku_tree_depth(&t) == 2);
+    mu_check_strings_equal(value(t.cursor->parent, "C"), "both");
+    mu_check(is_move(t.root->first_child, MOKU_BLACK, "aa")); // a comment alone does not split a node
+    mu_check(round_trips(&t));
+    moku_tree_free(&t);
+    mu_end();
+}
+
 // files that bend the rules
 static int test_lenient(void) {
     mu_start();
@@ -448,6 +464,7 @@ int main(int argc, char** argv) {
     failed += mu_run(test_properties);
     failed += mu_run(test_variations);
     failed += mu_run(test_setup);
+    failed += mu_run(test_shared_node);
     failed += mu_run(test_lenient);
     failed += mu_run(test_errors);
     failed += mu_run(test_size);
