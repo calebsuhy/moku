@@ -351,7 +351,9 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
     if (m->tool && m->p != MOKU_NO_POINT && b->cells[m->p] == MOKU_EMPTY) {
         ghost = (m->panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : (m->panel.tool == MOKU_TOOL_WHITE) ? MOKU_WHITE : MOKU_EMPTY;
     }
-    if (ghost != MOKU_EMPTY) moku_render_ghost(&m->grid, m->p, ghost);
+    if (ghost == MOKU_EMPTY) return;
+    if (m->settings.animate && !m->tool) moku_render_held(&m->grid, m->p, ghost);
+    else moku_render_ghost(&m->grid, m->p, ghost);
 }
 
 // a pass, over everything else on the board since it starts out large

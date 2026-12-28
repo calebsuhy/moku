@@ -12,6 +12,8 @@ static const float star_frac = 0.1f;     // star point radius as a fraction of t
 static const float label_frac = 0.02f;   // label font size as a fraction of the width that stones can cover
 static const float label_min = 10.0f;    // smallest label that stays reasonable
 static const float strip_frac = 2.1f;    // wood past the outermost stones, which holds the labels, as a multiple of the label size
+static const float held_height = 0.35f;  // of a stone before it is played, which is where it falls from
+static const float held_alpha = 0.55f;   // how solid it is until then
 static const float gap_frac = 0.03f;     // space around the wood as a fraction of the window's shorter side
 static const float stone_frac = 0.48f;   // stone radius relative to cell size
 static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
@@ -112,6 +114,13 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     }
 }
 
+// a stone above the board: a height of 1 is well up in the air
+static void draw_raised(const moku_grid* g, int p, int color, float height, float alpha) {
+    float radius = g->cell * stone_frac;
+    moku_art_shadow(point_pos(g, p), radius, height, alpha);
+    moku_art_stone(point_pos(g, p), radius * (1.0f + 0.2f * height), color, alpha);
+}
+
 void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_board* before, float since, int last_point, bool bad) {
     if (g->n != b->n) {
         return;
@@ -119,6 +128,8 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_boar
 
     float radius = g->cell * stone_frac;
     float drop = fminf(since / MOKU_DROP, 1.0f);
+    float height = held_height * (1.0f - drop * drop); // it falls faster and faster
+    float alpha = held_alpha + (1.0f - held_alpha) * fminf(1.6f * drop, 1.0f);
     float lift = fminf(fmaxf(since - MOKU_DROP, 0.0f) / MOKU_LIFT, 1.0f);
     int cells = b->stride * b->stride;
     for (int i = 0; i < 3 * cells; i++) { // shadows, then stones, then what is in the air above them
@@ -133,12 +144,8 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_boar
         Vector2 pos = point_pos(g, p);
         if (layer == 0) moku_art_shadow(pos, radius, 0.0f, 1.0f);
         if (layer == 1) moku_art_stone(pos, radius, b->cells[p], 1.0f);
-        if (layer == 2) {
-            float height = stone ? 1.0f - drop * drop : lift; // it falls faster and faster
-            float alpha = stone ? fminf(0.5f + 1.5f * drop, 1.0f) : 1.0f - lift;
-            moku_art_shadow(pos, radius, height, alpha);
-            moku_art_stone(pos, radius * (1.0f + 0.2f * height), stone ? b->cells[p] : before->cells[p], alpha);
-        }
+        if (layer == 2 && stone) draw_raised(g, p, b->cells[p], height, alpha);
+        if (layer == 2 && !stone) draw_raised(g, p, before->cells[p], lift, 1.0f - lift);
     }
     if (last_point != MOKU_NO_POINT) {
         Color ring = bad ? MOKU_BAD : (b->cells[last_point] == MOKU_BLACK) ? WHITE : BLACK;
@@ -149,6 +156,10 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_boar
 
 void moku_render_ghost(const moku_grid* g, int p, int color) {
     moku_art_stone(point_pos(g, p), g->cell * stone_frac, color, 0.4f);
+}
+
+void moku_render_held(const moku_grid* g, int p, int color) {
+    draw_raised(g, p, color, held_height, held_alpha);
 }
 
 

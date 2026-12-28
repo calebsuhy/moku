@@ -43,6 +43,9 @@ void moku_render_pass(const moku_grid* g, int color, bool bad, float since);
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);
 
+// the same, but held a little above the board, from where moku_render_stones lets it fall
+void moku_render_held(const moku_grid* g, int p, int color);
+
 // height in pixels of the strip the status needs at the top of the window
 float moku_render_status_height(void);
 
