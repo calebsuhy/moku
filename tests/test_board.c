@@ -388,6 +388,21 @@ static int test_set(void) {
     mu_end();
 }
 
+// --- hash ---
+static int test_every_point_changes_the_hash(void) {
+    mu_start();
+    moku_board empty;
+    moku_board_init(&empty, MOKU_BOARD_MAX);
+    for (int row = 0; row < MOKU_BOARD_MAX; row++) {
+        for (int col = 0; col < MOKU_BOARD_MAX; col++) {
+            moku_board b = empty;
+            mu_check(moku_board_play(&b, MOKU_BLACK, at(&b, col, row)));
+            mu_check(b.hash != empty.hash);
+        }
+    }
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_init);
@@ -403,5 +418,6 @@ int main(void) {
     failed += mu_run(test_snapback);
     failed += mu_run(test_legal_is_read_only);
     failed += mu_run(test_set);
+    failed += mu_run(test_every_point_changes_the_hash);
     return failed != 0;
 }
