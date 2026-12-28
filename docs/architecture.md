@@ -9,6 +9,7 @@ Each module knows about one thing, and only `main.c` and `render.c` use raylib. 
 | `arena` | hands out memory that is all freed at once | |
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
 | `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
+| `engine` | runs KataGo and trades lines of text with it | |
 | `render` | draws the board, stones, and status line | `grid`, `board`, `tree` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
@@ -23,6 +24,12 @@ Nodes come from the tree's arena. Nothing in a game is freed on its own, so clos
 The reader is a recursive descent parser with one function per grammar rule. A node keeps every property from the file as plain text, including the ones moku has no use for, so saving a game loses nothing.
 
 Files are read leniently, since real ones break the rules. The moves in a file are played even if they break the ko rule, and are only refused when they are off the board or suicide.
+
+## KataGo
+
+KataGo runs as a separate program, with a pipe into it and a pipe out of it. Both pipes are set to never wait, and `main` checks them once per frame, so a slow or stuck KataGo can't freeze the window and no threads are needed.
+
+KataGo reads its input only after its network has loaded, so moku asks for its version first and counts it as ready when the answer arrives. It quits when its input closes, which happens even if moku crashes, though not before it has finished loading. When moku closes normally, it kills a KataGo that hasn't quit within a second.
 
 ## Superko
 

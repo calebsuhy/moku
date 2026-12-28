@@ -21,7 +21,7 @@ TEST_LDLIBS := -lm
 # files
 SRCS := $(wildcard src/*.c)
 OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf
+TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine
 TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
