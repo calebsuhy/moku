@@ -87,12 +87,21 @@ static int spawn(pid_t* pid, const char** args, int in, int out) {
     return error;
 }
 
+// milliseconds since some fixed time
+static long now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+
+    return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 // closes the pipes, which tells katago to quit, and kills it if it is still running after ms milliseconds
 static void end_process(moku_engine* e, int ms) {
     close(e->to);
     close(e->from);
+    long end = now_ms() + ms; // counting the sleeps instead would take too long, since a mac stretches them
     while (waitpid(e->pid, NULL, WNOHANG) == 0) {
-        if (ms-- == 0) {
+        if (now_ms() >= end) {
             kill(e->pid, SIGKILL);
             waitpid(e->pid, NULL, 0);
             break;
