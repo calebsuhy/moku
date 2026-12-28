@@ -1,4 +1,4 @@
-// --- board grid tests ---
+// board grid tests
 #include <math.h>
 
 #include "../src/grid.h"
@@ -7,7 +7,7 @@
 // equal within a thousandth of a pixel
 static int feq(float a, float b) { return fabsf(a - b) < 1e-3f; }
 
-// --- fixed layouts ---
+// fixed layouts
 static int test_square_window(void) {
     mu_start();
     moku_grid g = moku_grid_make(800, 800, 19, 40.0f);
@@ -38,7 +38,7 @@ static int test_tall_window(void) {
     mu_end();
 }
 
-// --- properties over many windows ---
+// properties over many windows
 static int test_square_and_centered(void) {
     mu_start();
     const int sizes[] = {9, 13, 19};
@@ -58,7 +58,7 @@ static int test_square_and_centered(void) {
     mu_end();
 }
 
-// --- star points ---
+// star points
 static int test_star_lines(void) {
     mu_start();
     int out[3];
@@ -71,7 +71,7 @@ static int test_star_lines(void) {
     mu_end();
 }
 
-// --- column letters ---
+// column letters
 static int test_col_letters(void) {
     mu_start();
     mu_check(moku_grid_col_letter(0) == 'A');
@@ -84,7 +84,7 @@ static int test_col_letters(void) {
     mu_end();
 }
 
-// --- hit testing ---
+// hit testing
 static int test_hit(void) {
     mu_start();
     moku_grid g = moku_grid_make(800, 800, 19, 40.0f); // cell 40, first intersection at (40, 40)

@@ -1,4 +1,4 @@
-// --- board model and rules ---
+// board model and rules
 #ifndef MOKU_BOARD_H
 #define MOKU_BOARD_H
 

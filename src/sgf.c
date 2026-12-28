@@ -5,7 +5,7 @@
 
 #define MAX_DEPTH 1000 // nested variations allowed, so a broken file can't overflow the stack
 
-// --- reading ---
+// reading
 
 // where the reader is in the text
 typedef struct reader {
@@ -373,7 +373,7 @@ bool moku_sgf_load(moku_tree* t, const char* path, moku_sgf_error* error) {
     return ok;
 }
 
-// --- writing ---
+// writing
 
 static void write_node(const moku_node* node, FILE* file) {
     fputc(';', file);

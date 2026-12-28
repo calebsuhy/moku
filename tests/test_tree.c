@@ -1,8 +1,8 @@
-// --- game tree tests ---
+// game tree tests
 #include "../src/tree.h"
 #include "miniunit.h"
 
-// --- helpers ---
+// helpers
 
 // cell of a point on the cursor's board
 static int at(const moku_tree* t, int col, int row) { return moku_board_point(&t->cursor->board, col, row); }
@@ -17,7 +17,7 @@ static void back(moku_tree* t, int count) {
     for (int i = 0; i < count; i++) moku_tree_back(t);
 }
 
-// --- a new tree ---
+// a new tree
 static int test_init(void) {
     mu_start();
     moku_tree t;
@@ -32,7 +32,7 @@ static int test_init(void) {
     mu_end();
 }
 
-// --- one line of moves ---
+// one line of moves
 static int test_play(void) {
     mu_start();
     moku_tree t;
@@ -55,7 +55,7 @@ static int test_play(void) {
     mu_end();
 }
 
-// --- refused moves ---
+// refused moves
 static int test_refused(void) {
     mu_start();
     moku_tree t;
@@ -73,7 +73,7 @@ static int test_refused(void) {
     mu_end();
 }
 
-// --- replaying a known move ---
+// replaying a known move
 static int test_reuse(void) {
     mu_start();
     moku_tree t;
@@ -97,7 +97,7 @@ static int test_reuse(void) {
     mu_end();
 }
 
-// --- variations ---
+// variations
 static int test_variations(void) {
     mu_start();
     moku_tree t;
@@ -126,7 +126,7 @@ static int test_variations(void) {
     mu_end();
 }
 
-// --- start and end of a line ---
+// start and end of a line
 static int test_start_end(void) {
     mu_start();
     moku_tree t;
@@ -156,7 +156,7 @@ static int test_start_end(void) {
     mu_end();
 }
 
-// --- passes ---
+// passes
 static int test_passes(void) {
     mu_start();
     moku_tree t;
@@ -175,7 +175,7 @@ static int test_passes(void) {
     mu_end();
 }
 
-// --- superko ---
+// superko
 static int test_superko(void) {
     mu_start();
     moku_tree t;
@@ -202,7 +202,7 @@ static int test_superko(void) {
     mu_end();
 }
 
-// --- the same position in another variation ---
+// the same position in another variation
 static int test_transposition(void) {
     mu_start();
     moku_tree t;
@@ -220,7 +220,7 @@ static int test_transposition(void) {
     mu_end();
 }
 
-// --- long games and new games ---
+// long games and new games
 static int test_long_game(void) {
     mu_start();
     moku_tree t;
@@ -238,7 +238,7 @@ static int test_long_game(void) {
     mu_end();
 }
 
-// --- nodes without a move ---
+// nodes without a move
 static int test_append(void) {
     mu_start();
     moku_tree t;
@@ -266,7 +266,7 @@ static int test_append(void) {
     mu_end();
 }
 
-// --- properties ---
+// properties
 static int test_prop(void) {
     mu_start();
     moku_tree t;

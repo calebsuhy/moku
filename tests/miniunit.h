@@ -4,14 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 
-// --- Defined Constants --- //
+// Defined Constants
 
 #define MU_SUCCESS    0
 #define MU_ANSI_RED   "\x1b[31m"
 #define MU_ANSI_GREEN "\x1b[32m"
 #define MU_ANSI_RESET "\x1b[0m"
 
-// --- Macros --- //
+// Macros
 
 #define mu_start() int mu_first_failure = MU_SUCCESS
 
@@ -26,7 +26,7 @@
 
 #define mu_end() return mu_first_failure
 
-// --- Helper Functions --- //
+// Helper Functions
 
 // keeps the line of the first failing check
 static inline int mu_check_impl(int condition, int first_failure, int line_number) {

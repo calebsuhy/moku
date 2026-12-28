@@ -1,4 +1,4 @@
-// --- game tree ---
+// game tree
 #ifndef MOKU_TREE_H
 #define MOKU_TREE_H
 

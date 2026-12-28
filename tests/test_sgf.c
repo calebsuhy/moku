@@ -1,4 +1,4 @@
-// --- sgf tests ---
+// sgf tests
 #include "../src/sgf.h"
 #include "miniunit.h"
 
@@ -6,7 +6,7 @@
 
 #define SAMPLE "testdata/sample.sgf"
 
-// --- helpers ---
+// helpers
 
 static moku_sgf_error error; // from the last parse or load
 
@@ -85,7 +85,7 @@ static bool round_trips(const moku_tree* t) {
     return ok;
 }
 
-// --- a line of moves ---
+// a line of moves
 static int test_moves(void) {
     mu_start();
     moku_tree t;
@@ -107,7 +107,7 @@ static int test_moves(void) {
     mu_end();
 }
 
-// --- properties ---
+// properties
 static int test_properties(void) {
     mu_start();
     moku_tree t;
@@ -133,7 +133,7 @@ static int test_properties(void) {
     mu_end();
 }
 
-// --- variations ---
+// variations
 static int test_variations(void) {
     mu_start();
     moku_tree t;
@@ -157,7 +157,7 @@ static int test_variations(void) {
     mu_end();
 }
 
-// --- setup stones ---
+// setup stones
 static int test_setup(void) {
     mu_start();
     moku_tree t;
@@ -188,7 +188,7 @@ static int test_setup(void) {
     mu_end();
 }
 
-// --- files that bend the rules ---
+// files that bend the rules
 static int test_lenient(void) {
     mu_start();
     moku_tree t;
@@ -229,7 +229,7 @@ static int test_lenient(void) {
     mu_end();
 }
 
-// --- files that cannot be read ---
+// files that cannot be read
 static int test_errors(void) {
     mu_start();
     const struct {
@@ -273,7 +273,7 @@ static int test_errors(void) {
     mu_end();
 }
 
-// --- long and deep files ---
+// long and deep files
 static int test_size(void) {
     mu_start();
     moku_tree t;
@@ -298,7 +298,7 @@ static int test_size(void) {
     mu_end();
 }
 
-// --- writing ---
+// writing
 static int test_write(void) {
     mu_start();
     moku_tree t;
@@ -329,7 +329,7 @@ static int test_write(void) {
     mu_end();
 }
 
-// --- files on disk ---
+// files on disk
 static int test_files(void) {
     mu_start();
     moku_tree t;

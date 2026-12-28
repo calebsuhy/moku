@@ -1,4 +1,4 @@
-// --- arena allocator ---
+// arena allocator
 #ifndef MOKU_ARENA_H
 #define MOKU_ARENA_H
 

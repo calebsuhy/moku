@@ -1,4 +1,4 @@
-// --- board drawing ---
+// board drawing
 #ifndef MOKU_RENDER_H
 #define MOKU_RENDER_H
 

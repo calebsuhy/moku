@@ -1,4 +1,4 @@
-// --- board grid layout ---
+// board grid layout
 #ifndef MOKU_GRID_H
 #define MOKU_GRID_H
 

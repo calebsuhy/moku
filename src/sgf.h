@@ -1,4 +1,4 @@
-// --- smart game format (sgf) files ---
+// smart game format (sgf) files
 #ifndef MOKU_SGF_H
 #define MOKU_SGF_H
 

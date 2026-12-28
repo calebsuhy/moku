@@ -1,8 +1,8 @@
-// --- board model tests ---
+// board model tests
 #include "../src/board.h"
 #include "miniunit.h"
 
-// --- helpers ---
+// helpers
 
 // sets up an n x n board from a diagram, row 0 at the top: X black, O white, . empty
 // every group in the diagram must have a liberty, so loading captures nothing
@@ -36,7 +36,7 @@ static int at(const moku_board* b, int col, int row) {
     return moku_board_point(b, col, row);
 }
 
-// --- setup ---
+// setup
 static int test_init(void) {
     mu_start();
     moku_board b;
@@ -73,7 +73,7 @@ static int test_point(void) {
     mu_end();
 }
 
-// --- groups and liberties ---
+// groups and liberties
 static int test_group(void) {
     mu_start();
     const char* pos[] = {
@@ -105,7 +105,7 @@ static int test_group(void) {
     mu_end();
 }
 
-// --- legal and illegal points ---
+// legal and illegal points
 static int test_occupied_and_off_board(void) {
     mu_start();
     moku_board b;
@@ -122,7 +122,7 @@ static int test_occupied_and_off_board(void) {
     mu_end();
 }
 
-// --- captures ---
+// captures
 static int test_corner_capture(void) {
     mu_start();
     const char* before[] = {
@@ -175,7 +175,7 @@ static int test_two_groups_at_once(void) {
     mu_end();
 }
 
-// --- suicide ---
+// suicide
 static int test_suicide(void) {
     mu_start();
     const char* single[] = {
@@ -232,7 +232,7 @@ static int test_capture_beats_suicide(void) {
     mu_end();
 }
 
-// --- ko ---
+// ko
 static int test_ko(void) {
     mu_start();
     const char* start[] = {
@@ -303,7 +303,7 @@ static int test_pass_clears_ko(void) {
     mu_end();
 }
 
-// --- snapback ---
+// snapback
 static int test_snapback(void) {
     mu_start();
     const char* start[] = {
@@ -333,7 +333,7 @@ static int test_snapback(void) {
     mu_end();
 }
 
-// --- legal leaves the board alone ---
+// legal leaves the board alone
 static int test_legal_is_read_only(void) {
     mu_start();
     const char* pos[] = {
@@ -354,7 +354,7 @@ static int test_legal_is_read_only(void) {
     mu_end();
 }
 
-// --- setting cells ---
+// setting cells
 static int test_set(void) {
     mu_start();
     moku_board played;
@@ -388,7 +388,7 @@ static int test_set(void) {
     mu_end();
 }
 
-// --- hash ---
+// hash
 static int test_every_point_changes_the_hash(void) {
     mu_start();
     moku_board empty;

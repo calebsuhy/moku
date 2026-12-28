@@ -1,4 +1,4 @@
-// --- arena tests ---
+// arena tests
 #include "../src/arena.h"
 #include "miniunit.h"
 
@@ -12,7 +12,7 @@ static int all_bytes(const unsigned char* p, size_t size, unsigned char value) {
     return 1;
 }
 
-// --- small pushes ---
+// small pushes
 static int test_push(void) {
     mu_start();
     moku_arena a = { 0 };
@@ -32,7 +32,7 @@ static int test_push(void) {
     mu_end();
 }
 
-// --- more than one block ---
+// more than one block
 static int test_many_blocks(void) {
     mu_start();
     moku_arena a = { 0 };
@@ -49,7 +49,7 @@ static int test_many_blocks(void) {
     mu_end();
 }
 
-// --- a push larger than a block ---
+// a push larger than a block
 static int test_large_push(void) {
     mu_start();
     moku_arena a = { 0 };
@@ -63,7 +63,7 @@ static int test_large_push(void) {
     mu_end();
 }
 
-// --- free and reuse ---
+// free and reuse
 static int test_free(void) {
     mu_start();
     moku_arena a = { 0 };
