@@ -15,6 +15,9 @@
 // color for a move that loses this many points, from green to red
 Color moku_render_loss_color(float lost);
 
+// a grid in the middle of a w x h window that leaves room around it for stones on the edge and the labels
+moku_grid moku_render_grid(int w, int h, int n);
+
 // draws the board, grid lines, star points, and, when coordinates is true, their labels for g
 void moku_render_board(const moku_grid* g, bool coordinates);
 

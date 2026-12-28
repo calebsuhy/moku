@@ -8,10 +8,10 @@
 
 // drawing constants
 static const float star_frac = 0.1f;     // star point radius as a fraction of the line spacing
-static const float label_frac = 0.02f;   // label font size as a fraction of the grid's span
-static const float label_out_frac = 2.0f / 3.0f; // label centers sit this far across the pad, from the outer line toward the wood's edge
+static const float label_frac = 0.02f;   // label font size as a fraction of the width that stones can cover
 static const float label_min = 10.0f;    // smallest label that stays reasonable
-static const float pad_frac = 3.0f;      // board pad as a multiple of the label size
+static const float strip_frac = 2.1f;    // wood past the outermost stones, which holds the labels, as a multiple of the label size
+static const float gap_frac = 0.03f;     // space around the wood as a fraction of the window's shorter side
 static const float stone_frac = 0.48f;   // stone radius relative to cell size
 static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
 static const float status_min = 16.0f;   // smallest status font size, in pixels
@@ -40,11 +40,26 @@ static float status_size(void) {
     return fmaxf(side * status_frac, status_min);
 }
 
+moku_grid moku_render_grid(int w, int h, int n) {
+    float shorter = (float)((w < h) ? w : h);
+    float side = shorter * (1.0f - 2.0f * gap_frac);
+    float strips = 2.0f * strip_frac;
+    float stones = fminf(side / (1.0f + strips * label_frac), side - strips * label_min); // the width that they can cover
+    float cell = stones / ((float)(n - 1) + 2.0f * stone_frac);
+
+    return moku_grid_make(w, h, n, (shorter - (float)(n - 1) * cell) / 2.0f);
+}
+
+static float label_size_of(const moku_grid* g) {
+    return fmaxf(((float)(g->n - 1) + 2.0f * stone_frac) * g->cell * label_frac, label_min);
+}
+
 void moku_render_board(const moku_grid* g, bool coordinates) {
-    // sizes that follow the window 
+    // sizes that follow the window
     float span = (g->n - 1) * g->cell;
-    float label_size = fmaxf(span * label_frac, label_min);
-    float pad = label_size * pad_frac; // wood past the outer lines; holds the labels
+    float label_size = label_size_of(g);
+    float strip = label_size * strip_frac;
+    float pad = g->cell * stone_frac + strip; // wood past the outer lines
 
     float side = span + 2.0f * pad;
     moku_art_board((Rectangle){ g->x0 - pad, g->y0 - pad, side, side });
@@ -52,11 +67,13 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     // lines, with thicker ones around them, on whole pixels of the screen so that they all look the same
     float scale = GetWindowScaleDPI().x;
     for (int i = 0; i < g->n; i++) {
-        float thick = roundf(((i == 0 || i == g->n - 1) ? 2.0f : 1.2f) * scale) / scale;
+        bool outer = i == 0 || i == g->n - 1;
+        float thick = roundf((outer ? 2.0f : 1.2f) * scale) / scale;
+        float past = outer ? 1.0f : 0.0f; // so the corners are filled
         float x = roundf((moku_grid_px(g, i) - thick / 2.0f) * scale) / scale + thick / 2.0f;
         float y = roundf((moku_grid_py(g, i) - thick / 2.0f) * scale) / scale + thick / 2.0f;
-        DrawLineEx((Vector2){ x, g->y0 - 1.0f }, (Vector2){ x, g->y0 + span + 1.0f }, thick, ink);
-        DrawLineEx((Vector2){ g->x0 - 1.0f, y }, (Vector2){ g->x0 + span + 1.0f, y }, thick, ink);
+        DrawLineEx((Vector2){ x, g->y0 - past }, (Vector2){ x, g->y0 + span + past }, thick, ink);
+        DrawLineEx((Vector2){ g->x0 - past, y }, (Vector2){ g->x0 + span + past, y }, thick, ink);
     }
 
     // star points
@@ -76,7 +93,7 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     if (!coordinates) {
         return;
     }
-    float label_out = pad * label_out_frac;   // distance from the outer line to each label's center
+    float label_out = pad - strip * 0.5f;     // distance from the outer line to each label's center
     float top_label_y = g->y0 - label_out;    // center line of the column letters
     float left_label_x = g->x0 - label_out;   // center line of the row numbers
     for (int i = 0; i < g->n; i++) {
@@ -284,14 +301,13 @@ void moku_render_score(const moku_grid* g, const moku_score* s) {
 }
 
 void moku_render_pass(const moku_grid* g, int color, bool bad) {
-    // in the wood past the last line, which the labels leave free there
+    // in the wood past the lowest stones, which the labels leave free there
     float span = (float)(g->n - 1) * g->cell;
-    float size = fmaxf(span * label_frac, label_min);
-    float space = size * pad_frac;
-    size = space * 0.45f;
+    float strip = label_size_of(g) * strip_frac;
+    float size = strip * 0.55f;
     const char* text = (color == MOKU_BLACK) ? "Black passed" : "White passed";
     float width = MeasureTextEx(moku_font(), text, size, 0.0f).x;
-    Vector2 center = { g->x0 + span / 2.0f, g->y0 + span + space * 0.58f };
+    Vector2 center = { g->x0 + span / 2.0f, g->y0 + span + g->cell * stone_frac + strip * 0.5f };
     Rectangle badge = { center.x - width / 2.0f - size * 0.8f, center.y - size * 0.75f, width + size * 1.6f, size * 1.5f };
     DrawRectangleRounded(badge, 1.0f, 12, (color == MOKU_BLACK) ? BLACK : RAYWHITE);
     DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, bad ? MOKU_BAD : BLACK); // so a white one stands out from white stones

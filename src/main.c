@@ -242,8 +242,7 @@ static void lay_out(app* m) {
     int bar = MOKU_MENU_HEIGHT + ((m->panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height()));
     int w = screen_w - m->panel_w;
     int h = screen_h - bar;
-    float margin = fmaxf(((w < h) ? w : h) * 0.08f, 36.0f);
-    m->grid = moku_grid_make(w, h, m->tree.root->board.n, margin);
+    m->grid = moku_render_grid(w, h, m->tree.root->board.n);
     m->grid.y0 += bar; // move the board down past the bar
 }
 
