@@ -4,6 +4,7 @@
 #include "miniunit.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 // helpers
 
@@ -211,6 +212,23 @@ static int test_final(void) {
     mu_end();
 }
 
+static int test_recorded(void) {
+    mu_start();
+    static const char* const games[][2] = {
+        { "(;SZ[5]RE[W+82.5])", "W+82.5" }, { "(;SZ[5]RE[B+12])", "B+12" }, { "(;SZ[5]RE[W+3.50 (counted)])", "W+3.5" },
+        { "(;SZ[5]RE[0])", "Draw" }, { "(;SZ[5]RE[Draw])", "Draw" }, { "(;SZ[5]RE[B+R])", NULL }, { "(;SZ[5]RE[B+])", NULL },
+        { "(;SZ[5]RE[])", NULL }, { "(;SZ[5])", NULL }
+    };
+    for (size_t i = 0; i < sizeof(games) / sizeof(games[0]); i++) {
+        moku_tree t = parsed(games[i][0]);
+        const char* recorded = moku_score_recorded(&t);
+        mu_check((recorded == NULL) == (games[i][1] == NULL));
+        mu_check(recorded == NULL || strcmp(recorded, games[i][1]) == 0);
+        moku_tree_free(&t);
+    }
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_territory);
@@ -219,5 +237,6 @@ int main(void) {
     failed += mu_run(test_katago);
     failed += mu_run(test_position);
     failed += mu_run(test_final);
+    failed += mu_run(test_recorded);
     return failed != 0;
 }

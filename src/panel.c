@@ -83,13 +83,18 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     }
     Rectangle bar = { x, y + 28.0f, width, 8.0f };
     DrawRectangleRounded(bar, 1.0f, 6, MOKU_INSET);
-    if (a != NULL || (p->waiting && p->winrate >= 0.0f)) {
-        float winrate = (a != NULL) ? a->winrate : p->winrate;
-        const char* numbers[] = { TextFormat("%.1f%%", winrate * 100.0f), lead_text(p->lead), TextFormat("%.1f%%", (1.0f - winrate) * 100.0f) };
-        for (int i = 0; i < 3; i++) {
-            float space = width - MeasureTextEx(moku_font_bold(), numbers[i], MOKU_LARGE, 0.0f).x;
-            moku_ui_title(numbers[i], x + space * (float)i / 2.0f, y, width, MOKU_LARGE, (a != NULL) ? MOKU_TEXT : MOKU_MUTED);
-        }
+    bool over = moku_tree_passes(t) >= 2;
+    const char* final = !over ? NULL : (p->score == NULL) ? moku_score_recorded(t) : p->score->final ? moku_score_result(p->score) : NULL;
+    bool shown = a != NULL || (p->waiting && p->winrate >= 0.0f);
+    float winrate = (a != NULL) ? a->winrate : p->winrate;
+    const char* numbers[] = { TextFormat("%.1f%%", winrate * 100.0f), (final != NULL) ? final : lead_text(p->lead), TextFormat("%.1f%%", (1.0f - winrate) * 100.0f) };
+    for (int i = 0; i < 3; i++) {
+        bool known = i == 1 && final != NULL; // the real result, which takes the place of katago's guess
+        if (!shown && !known) continue;
+        float space = width - MeasureTextEx(moku_font_bold(), numbers[i], MOKU_LARGE, 0.0f).x;
+        moku_ui_title(numbers[i], x + space * (float)i / 2.0f, y, width, MOKU_LARGE, (a != NULL || known) ? MOKU_TEXT : MOKU_MUTED);
+    }
+    if (shown) {
         DrawRectangleRounded(bar, 1.0f, 6, (Color){ 236, 232, 222, 255 });
         BeginScissorMode((int)x, (int)bar.y, (int)(width * p->winrate), 8);
         DrawRectangleRounded(bar, 1.0f, 6, (Color){ 98, 106, 118, 255 });
@@ -104,8 +109,7 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
         last += node->color != MOKU_EMPTY;
     }
     char result[32] = "";
-    bool over = moku_tree_passes(t) >= 2;
-    if (over && moku_sgf_info(result, sizeof(result), t, "RE") == 0) strcpy(result, "both passed");
+    if (over && (final != NULL || moku_sgf_info(result, sizeof(result), t, "RE") == 0)) strcpy(result, "both passed");
     moku_ui_text(TextFormat("Move %d of %d%s%s", move, last, over ? ", " : "", result), x, y, width * 0.5f, MOKU_SMALL, MOKU_MUTED);
     moku_ui_text_right(TextFormat("%s, komi %g", moku_rules[moku_rules_find(t->root)].name, moku_rules_komi(t->root)), x + width, y, MOKU_SMALL, MOKU_MUTED);
 }

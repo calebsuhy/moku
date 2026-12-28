@@ -27,6 +27,9 @@ typedef struct moku_score {
     double lead;                 // points black is ahead by
 } moku_score;
 
+// the result that the game has on record when it is in points, such as W+3.5 or Draw, or NULL; good until the next call
+const char* moku_score_recorded(const moku_tree* t);
+
 // starts counting the position on screen; the count is final when both players have passed, or at the end of a line in a
 // game with a result in points, since many files leave the passes out
 void moku_score_start(moku_score* s, const moku_tree* t);

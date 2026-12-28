@@ -4,14 +4,26 @@
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-void moku_score_start(moku_score* s, const moku_tree* t) {
+const char* moku_score_recorded(const moku_tree* t) {
+    static char recorded[32];
     const moku_prop* result = moku_tree_prop(t->root, "RE");
     const char* text = (result != NULL) ? result->values->text : "";
-    bool draw = strcmp(text, "0") == 0 || strcmp(text, "Draw") == 0;
-    bool points = draw || ((text[0] == 'B' || text[0] == 'W') && text[1] == '+' && isdigit((unsigned char)text[2]));
-    bool final = moku_tree_passes(t) >= 2 || (points && t->cursor->first_child == NULL);
+    if (strcmp(text, "0") == 0 || strcmp(text, "Draw") == 0) {
+        return "Draw";
+    }
+    if ((text[0] != 'B' && text[0] != 'W') || text[1] != '+' || !isdigit((unsigned char)text[2])) {
+        return NULL;
+    }
+    snprintf(recorded, sizeof(recorded), "%c+%g", text[0], strtod(&text[2], NULL)); // without what some files add to it
+
+    return recorded;
+}
+
+void moku_score_start(moku_score* s, const moku_tree* t) {
+    bool final = moku_tree_passes(t) >= 2 || (moku_score_recorded(t) != NULL && t->cursor->first_child == NULL);
     *s = (moku_score){ .node = t->cursor, .version = t->version, .final = final };
 }
 
