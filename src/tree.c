@@ -187,14 +187,10 @@ bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* afte
         parent->first_child = child;
     }
     else {
-        moku_node* last = parent->first_child;
-        while (last->next_sibling != NULL) {
-            last = last->next_sibling;
-        }
-
-        last->next_sibling = child;
+        parent->last_child->next_sibling = child;
     }
 
+    parent->last_child = child;
     t->cursor = child;
 
     return true;

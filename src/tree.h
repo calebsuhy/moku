@@ -28,6 +28,7 @@ struct moku_prop {
 struct moku_node {
     moku_node* parent;       // the move before, or NULL for the root
     moku_node* first_child;  // the main continuation, or NULL at the end of a line
+    moku_node* last_child;   // where the next variation is added
     moku_node* next_sibling; // the next alternative to this move, or NULL for the last one
     int color;               // who moved: MOKU_BLACK or MOKU_WHITE, or MOKU_EMPTY for a node without a move
     int point;               // cell played, or MOKU_NO_POINT for a pass and for a node without a move
