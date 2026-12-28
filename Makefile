@@ -20,8 +20,8 @@ TEST_LDLIBS := -lm
 
 # files
 SRCS := $(wildcard src/*.c)
-OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine
+OBJS := $(patsubst src/%.c,build/%.o,$(SRCS)) build/cJSON.o
+TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis
 TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
@@ -35,6 +35,10 @@ moku: $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 build/%.o: src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/%.o: third_party/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -53,8 +57,15 @@ build/test_tree: build/test/board.o build/test/arena.o
 # reading and writing files needs the whole tree
 build/test_sgf: build/test/tree.o build/test/board.o build/test/arena.o
 
+# analysis talks to the engine about a tree
+build/test_analysis: build/test/sgf.o build/test/engine.o build/test/tree.o build/test/board.o build/test/arena.o build/test/grid.o build/test/cJSON.o
+
 # sanitized copies of the sources the tests need, kept apart from the program's objects
 build/test/%.o: src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(TEST_CFLAGS) -c $< -o $@
+
+build/test/%.o: third_party/%.c
 	@mkdir -p $(@D)
 	$(CC) $(TEST_CFLAGS) -c $< -o $@
 

@@ -290,7 +290,7 @@ static int test_homebrew(void) {
     moku_engine e = { 0 };
     moku_engine_start(&e, &(moku_engine_paths){ 0 });
     const char* expected[] = {
-        "analysis", "-quit-without-waiting", "-override-config", "logDir=", "-model", path[9], "-config", path[6]
+        "analysis", "-quit-without-waiting", "-override-config", "logDir=,reportAnalysisWinratesAs=BLACK", "-model", path[9], "-config", path[6]
     };
     for (int i = 0; i < 8; i++) {
         mu_check(next_is(&e, expected[i]));

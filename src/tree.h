@@ -10,6 +10,7 @@
 typedef struct moku_node moku_node;
 typedef struct moku_prop moku_prop;
 typedef struct moku_value moku_value;
+typedef struct moku_analysis moku_analysis; // defined in analysis.h
 
 // one bracketed value of a property
 struct moku_value {
@@ -34,6 +35,7 @@ struct moku_node {
     int point;               // cell played, or MOKU_NO_POINT for a pass and for a node without a move
     moku_board board;        // the position after the move
     moku_prop* props;        // everything else the file said about this node, or NULL
+    moku_analysis* analysis; // what katago thinks of the position, or NULL
 };
 
 // a game with all its variations, and the node on screen

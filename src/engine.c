@@ -120,8 +120,8 @@ void moku_engine_start(moku_engine* e, const moku_engine_paths* paths) {
     const char* model = (paths->model != NULL) ? paths->model : find(found[1], "share/katago/kata1-*.bin.gz");
     const char* config = (paths->config != NULL) ? paths->config : find(found[2], "share/katago/configs/analysis_example.cfg");
 
-    // the example config writes a log file per run, so that is turned off
-    const char* args[10] = { (katago != NULL) ? katago : "katago", "analysis", "-quit-without-waiting", "-override-config", "logDir=" };
+    // the example config writes a log file per run, so that is turned off; moku expects every number from black's side
+    const char* args[10] = { (katago != NULL) ? katago : "katago", "analysis", "-quit-without-waiting", "-override-config", "logDir=,reportAnalysisWinratesAs=BLACK" };
     int n = 5;
     if (model != NULL) {
         args[n++] = "-model";
