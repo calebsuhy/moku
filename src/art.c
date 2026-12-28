@@ -145,7 +145,9 @@ void moku_art_stone(Vector2 center, float radius, int color, float alpha) {
     }
 }
 
-void moku_art_shadow(Vector2 center, float radius, float alpha) {
-    float size = radius * 1.32f;
-    draw(shadow, (Rectangle){ center.x + radius * 0.1f - size, center.y + radius * 0.15f - size, 2.0f * size, 2.0f * size }, Fade(WHITE, alpha));
+void moku_art_shadow(Vector2 center, float radius, float height, float alpha) {
+    float size = radius * (1.32f + 0.4f * height);
+    float x = center.x + radius * (0.1f + 0.45f * height);
+    float y = center.y + radius * (0.15f + 0.6f * height);
+    draw(shadow, (Rectangle){ x - size, y - size, 2.0f * size, 2.0f * size }, Fade(WHITE, alpha * (1.0f - 0.5f * height)));
 }

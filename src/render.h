@@ -24,8 +24,8 @@ void moku_render_board(const moku_grid* g, bool coordinates);
 #define MOKU_BAD (Color){ 232, 102, 74, 255 } // for bad moves
 
 // how long the parts of a move take on screen, in seconds
-#define MOKU_SETTLE 0.12f // a stone that was just played
-#define MOKU_FADE 0.2f    // the stones it captured
+#define MOKU_DROP 0.09f   // a stone that was just played, until it lands
+#define MOKU_LIFT 0.2f    // the stones it captured, after that
 #define MOKU_HOLD 0.45f   // a pass, in the middle of the board
 #define MOKU_SHRINK 0.2f  // and on its way to the edge
 

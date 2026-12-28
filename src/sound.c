@@ -5,20 +5,43 @@
 
 #define RATE 44100
 #define LENGTH (RATE * 3 / 20)
+#define LOUDNESS 3.0f
+#define STONES 5 // that sound a little different from each other
 
-static Sound stone;
+static Sound stones[STONES];
 static bool opened;
 
-// a stone on wood: a short click over a few tones that die out quickly, the low ones last
+// a stone on wood: a burst of noise that dies out in a few milliseconds, with some pitches louder than others; a clear
+// tone would sound like metal or a pipe
 static Sound make_stone(void) {
-    static const float tones[][3] = { { 310.0f, 0.34f, 0.026f }, { 1150.0f, 0.3f, 0.012f }, { 2700.0f, 0.2f, 0.006f } }; // hz, loudness, seconds
+    static const float bands[][3] = { { 240.0f, 2.0f, 2.0f }, { 680.0f, 3.0f, 2.4f }, { 1500.0f, 2.0f, 1.0f }, { 2900.0f, 2.5f, 1.0f }, { 4600.0f, 2.5f, 0.7f } }; // hz, narrowness, loudness
+    static float noise[LENGTH];
+    static float sum[LENGTH];
     static short samples[LENGTH];
     for (int i = 0; i < LENGTH; i++) {
         float t = (float)i / (float)RATE;
-        float sum = 0.16f * (float)GetRandomValue(-1000, 1000) / 1000.0f * expf(-t / 0.002f);
-        for (int j = 0; j < 3; j++) sum += tones[j][1] * sinf(2.0f * PI * tones[j][0] * t) * expf(-t / tones[j][2]);
-        samples[i] = (short)(20000.0f * sum); // sum stays between -1 and 1
+        noise[i] = (float)GetRandomValue(-1000, 1000) / 1000.0f * (expf(-t / 0.0035f) + 0.28f * expf(-t / 0.013f));
+        sum[i] = 0.0f;
     }
+    for (int j = 0; j < 5; j++) {
+        // a band-pass filter, which lets through what is close to its pitch
+        float w = 2.0f * PI * bands[j][0] / (float)RATE;
+        float width = sinf(w) / (2.0f * bands[j][1]);
+        float last = 0.0f;
+        float before = 0.0f;
+        for (int i = 0; i < LENGTH; i++) {
+            float in = (i < 2) ? noise[i] : noise[i] - noise[i - 2];
+            float out = (width * in + 2.0f * cosf(w) * last - (1.0f - width) * before) / (1.0f + width);
+            before = last;
+            last = out;
+            sum[i] += bands[j][2] * out;
+        }
+    }
+
+    float energy = 0.0f;
+    for (int i = 0; i < LENGTH; i++) energy += sum[i] * sum[i];
+    float gain = LOUDNESS / sqrtf(energy + 1e-9f); // the noise is different each time, but not how loud it is
+    for (int i = 0; i < LENGTH; i++) samples[i] = (short)(32000.0f * fmaxf(fminf(sum[i] * gain, 1.0f), -1.0f));
 
     return LoadSoundFromWave((Wave){ .frameCount = LENGTH, .sampleRate = RATE, .sampleSize = 16, .channels = 1, .data = samples });
 }
@@ -29,14 +52,14 @@ void moku_sound_init(void) {
     }
     opened = true;
     InitAudioDevice();
-    if (IsAudioDeviceReady()) stone = make_stone();
+    for (int i = 0; i < STONES && IsAudioDeviceReady(); i++) stones[i] = make_stone();
 }
 
 void moku_sound_shutdown(void) {
     if (!IsAudioDeviceReady()) {
         return;
     }
-    UnloadSound(stone);
+    for (int i = 0; i < STONES; i++) UnloadSound(stones[i]);
     CloseAudioDevice();
 }
 
@@ -45,6 +68,5 @@ void moku_sound_play(void) {
     if (!IsAudioDeviceReady()) {
         return;
     }
-    SetSoundPitch(stone, (float)GetRandomValue(94, 106) / 100.0f); // no two stones sound the same
-    PlaySound(stone);
+    PlaySound(stones[GetRandomValue(0, STONES - 1)]);
 }

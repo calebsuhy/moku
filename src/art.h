@@ -14,7 +14,8 @@ void moku_art_board(Rectangle r);
 // a stone, or nothing when color isn't one; alpha makes it see-through
 void moku_art_stone(Vector2 center, float radius, int color, float alpha);
 
-// what a stone throws on the board; draw all of these before the stones
-void moku_art_shadow(Vector2 center, float radius, float alpha);
+// what a stone throws on the board, farther away the higher it is: 0 on the board, 1 in the hand; draw the shadows of
+// all stones on the board before the stones
+void moku_art_shadow(Vector2 center, float radius, float height, float alpha);
 
 #endif

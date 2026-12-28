@@ -50,6 +50,7 @@ typedef struct app {
 
     const moku_node* shown;  // the position on screen in the last frame
     double reached;          // when it got there
+    double lands;            // when the stone that was just played is heard, or 0
     bool moving;             // whether it got there by one move from the position before, which is shown for a moment
 
     // this frame
@@ -289,7 +290,7 @@ static void read_mouse(app* m) {
         moku_panel_use_tool(&m->panel, t, m->p);
     }
     else if (m->can_play) {
-        if (moku_tree_play(t, to_move, m->p) && m->settings.sound) moku_sound_play();
+        if (moku_tree_play(t, to_move, m->p)) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0);
         moku_play_moved(&m->play, t, GetTime());
         m->can_play = false; // the point is taken now, so no ghost this frame
     }
@@ -331,7 +332,7 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
     int last = node->point; // its ring gives way to a mark on the same stone
     if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
     bool bad = moku_tree_prop(node, "BM") != NULL;
-    moku_render_stones(&m->grid, b, (since < MOKU_FADE) ? &node->parent->board : NULL, since, last, bad);
+    moku_render_stones(&m->grid, b, (since < MOKU_DROP + MOKU_LIFT) ? &node->parent->board : NULL, since, last, bad);
     if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
     if (hints != NULL && hints->n_moves > 0 && m->play.look != MOKU_LOOK_NONE) {
         moku_render_line(&m->grid, &hints->moves[0], b->to_move);
@@ -471,7 +472,7 @@ static void analyze(app* m) {
     moku_analyst_update(&m->analyst, &m->engine, &m->tree, GetTime());
     const moku_node* before = m->tree.cursor;
     moku_play_update(&m->play, &m->tree, &m->analyst, &o, GetTime());
-    if (m->tree.cursor != before && m->tree.cursor->point != MOKU_NO_POINT && m->settings.sound) moku_sound_play(); // its move
+    if (m->tree.cursor != before && m->tree.cursor->point != MOKU_NO_POINT) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0); // its move
     if (m->play.bad) m->panel.tab = MOKU_TAB_PLAY;
     if (m->play.over && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2 && !m->counted) start_count(m);
     m->counted = m->play.over;
@@ -542,6 +543,10 @@ int main(int argc, char** argv) {
         ClearBackground(MOKU_BACKGROUND);
         const moku_analysis* a = (m.analyst.on && !hidden(&m)) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
         float since = time_moving(&m);
+        if (m.lands > 0.0 && GetTime() >= m.lands) {
+            if (m.settings.sound) moku_sound_play();
+            m.lands = 0.0;
+        }
         draw_board(&m, a, since);
         draw_pass(&m, since);
         moku_ui_lock(m.blocked);

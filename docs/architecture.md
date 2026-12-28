@@ -23,7 +23,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
 | `font` | the fonts, and adding the Chinese, Japanese, and Korean characters a game needs | `tree` |
 | `sound` | makes the sound of a stone and plays it | |
-| `render` | draws the board, stones, marks, analysis, and status line | `art`, `font`, `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
+| `render` | draws the board, stones, marks, analysis, and status line | `art`, `font`, `ui`, `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
 | `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |

@@ -2,6 +2,7 @@
 #include "art.h"
 #include "font.h"
 #include "sgf.h"
+#include "ui.h"
 #include <raylib.h>
 #include <math.h>
 #include <stddef.h>
@@ -111,34 +112,37 @@ void moku_render_board(const moku_grid* g, bool coordinates) {
     }
 }
 
-// how much is left of something that takes a while: 1 at first, 0 at the end, and slower toward it
-static float left_of(float since, float duration) {
-    float t = 1.0f - fminf(since / duration, 1.0f);
-    return t * t;
-}
-
 void moku_render_stones(const moku_grid* g, const moku_board* b, const moku_board* before, float since, int last_point, bool bad) {
     if (g->n != b->n) {
         return;
     }
 
     float radius = g->cell * stone_frac;
-    float drop = left_of(since, MOKU_SETTLE);
-    float fade = left_of(since, MOKU_FADE);
-    for (int i = 0; i < 2 * b->stride * b->stride; i++) { // the shadows first
-        int p = i % (b->stride * b->stride);
+    float drop = fminf(since / MOKU_DROP, 1.0f);
+    float lift = fminf(fmaxf(since - MOKU_DROP, 0.0f) / MOKU_LIFT, 1.0f);
+    int cells = b->stride * b->stride;
+    for (int i = 0; i < 3 * cells; i++) { // shadows, then stones, then what is in the air above them
+        int p = i % cells;
+        int layer = i / cells;
         bool stone = b->cells[p] == MOKU_BLACK || b->cells[p] == MOKU_WHITE;
         bool was = before != NULL && (before->cells[p] == MOKU_BLACK || before->cells[p] == MOKU_WHITE);
-        if (!stone && !was) {
+        bool moves = before != NULL && stone != was;
+        if ((!stone && !was) || moves != (layer == 2)) {
             continue;
         }
-        bool lands = stone && before != NULL && !was;
-        float alpha = !stone ? fade : lands ? 1.0f - 0.3f * drop : 1.0f;
-        if (i == p) moku_art_shadow(point_pos(g, p), radius, alpha);
-        else moku_art_stone(point_pos(g, p), lands ? radius * (1.0f + 0.16f * drop) : radius, stone ? b->cells[p] : before->cells[p], alpha);
+        Vector2 pos = point_pos(g, p);
+        if (layer == 0) moku_art_shadow(pos, radius, 0.0f, 1.0f);
+        if (layer == 1) moku_art_stone(pos, radius, b->cells[p], 1.0f);
+        if (layer == 2) {
+            float height = stone ? 1.0f - drop * drop : lift; // it falls faster and faster
+            float alpha = stone ? fminf(0.5f + 1.5f * drop, 1.0f) : 1.0f - lift;
+            moku_art_shadow(pos, radius, height, alpha);
+            moku_art_stone(pos, radius * (1.0f + 0.2f * height), stone ? b->cells[p] : before->cells[p], alpha);
+        }
     }
     if (last_point != MOKU_NO_POINT) {
         Color ring = bad ? MOKU_BAD : (b->cells[last_point] == MOKU_BLACK) ? WHITE : BLACK;
+        ring = Fade(ring, fminf(fmaxf(since - MOKU_DROP, 0.0f) / 0.08f, 1.0f)); // once the stone is there
         DrawRing(point_pos(g, last_point), radius * 0.38f, radius * 0.5f, 0.0f, 360.0f, 36, ring);
     }
 }
@@ -318,15 +322,24 @@ void moku_render_pass(const moku_grid* g, int color, bool bad, float since) {
     // in the wood past the lowest stones, which the labels leave free there
     float span = (float)(g->n - 1) * g->cell;
     float strip = label_size_of(g) * strip_frac;
-    float large = left_of(fmaxf(since - MOKU_HOLD, 0.0f), MOKU_SHRINK);
-    float size = strip * 0.55f * (1.0f + 2.0f * large);
+    float t = fminf(fmaxf(since - MOKU_HOLD, 0.0f) / MOKU_SHRINK, 1.0f);
+    float large = (1.0f - t) * (1.0f - t);
+    float size = strip * 0.5f * (1.0f + 1.2f * large) * (0.8f + 0.2f * fminf(since / 0.08f, 1.0f));
     const char* text = (color == MOKU_BLACK) ? "Black passed" : "White passed";
     float width = MeasureTextEx(moku_font(), text, size, 0.0f).x;
     float middle = g->y0 + span / 2.0f;
     float edge = g->y0 + span + g->cell * stone_frac + strip * 0.5f;
     Vector2 center = { g->x0 + span / 2.0f, edge + (middle - edge) * large };
-    Rectangle badge = { center.x - width / 2.0f - size * 0.8f, center.y - size * 0.75f, width + size * 1.6f, size * 1.5f };
-    DrawRectangleRounded(badge, 1.0f, 12, (color == MOKU_BLACK) ? BLACK : RAYWHITE);
-    DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, bad ? MOKU_BAD : BLACK); // so a white one stands out from white stones
-    DrawTextEx(moku_font(), text, (Vector2){ center.x - width / 2.0f, center.y - size / 2.0f }, size, 0.0f, (color == MOKU_BLACK) ? RAYWHITE : BLACK);
+
+    // a stone and the text, in a box like the ones around the board
+    float stone = size * 0.5f;
+    Rectangle box = { center.x - width / 2.0f - size * 1.35f, center.y - size * 0.85f, width + size * 2.7f, size * 1.7f };
+    for (int i = 1; i <= 6; i++) {
+        float grow = size * 0.1f * (float)i;
+        DrawRectangleRounded((Rectangle){ box.x - grow, box.y - grow + size * 0.2f, box.width + 2.0f * grow, box.height + 2.0f * grow }, 1.0f, 12, Fade(BLACK, 0.03f + 0.04f * large));
+    }
+    DrawRectangleRounded(box, 1.0f, 12, MOKU_CARD);
+    DrawRectangleRoundedLinesEx(box, 1.0f, 12, bad ? 2.0f : 1.0f, bad ? MOKU_BAD : MOKU_EDGE);
+    moku_ui_stone((Vector2){ box.x + size * 0.45f + stone, center.y }, stone, color);
+    DrawTextEx(moku_font(), text, (Vector2){ box.x + size * 1.85f, center.y - size / 2.0f }, size, 0.0f, MOKU_TEXT);
 }
