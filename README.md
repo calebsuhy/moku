@@ -58,9 +58,9 @@ Undo takes back moves, stones, marks, and changes to variations. It leaves comme
 
 ## Playing against KataGo
 
-The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation, so nothing is lost for a review later. When both players pass, the game is counted.
+The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation. When both players pass, the game is counted.
 
-With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it.
+With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it. The move is marked as a bad one in the game either way.
 
 To play at a rank from 20 kyu to 9 dan, KataGo needs a second network that has learned from games between people. It is a download of 99 MB, which goes next to moku's settings. On a Mac:
 
@@ -81,6 +81,8 @@ The Review tab has KataGo look at every move of the variation on screen. The gra
 More depth takes longer, and finds smaller mistakes. The times are based on how fast KataGo has been on this computer.
 
 A quick look at a move can be off by a few points, so "Double-check the biggest mistakes" gives those a closer look at the end. Until then, their numbers have a ~. A closer look can also show that a move wasn't so bad after all, or turn up another one, so the list can still change. If some are left with a ~ when the review ends, start it again to continue.
+
+The list also has the moves you took back after moku stopped you during a game, since those are mistakes too. They don't count in the points lost, and "Include moves I took back" leaves them out.
 
 A review isn't saved with the game.
 

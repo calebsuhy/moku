@@ -15,6 +15,7 @@ typedef struct moku_review_options {
     int visits;   // for each position
     int mistakes; // how many to show, at most MOKU_MISTAKES_MAX
     bool check;   // whether to look at that many of each player's again, with MOKU_REVIEW_CHECK visits
+    bool taken;   // whether to include moves that were taken back after moku stopped the player
 } moku_review_options;
 
 // start with { 0 }
@@ -22,6 +23,7 @@ typedef struct moku_review {
     bool running;
     moku_node** line;           // the positions of the game it is about, from the root to the last one
     int n_line;
+    int n_all;                  // with the moves after them that are marked as bad and next to the line, not on it
     int max_line;
     moku_node* through;         // the position that decides which variation that is
     int version;                // of the tree when the line was found
@@ -55,17 +57,14 @@ moku_progress moku_review_progress(const moku_review* r, const moku_review_optio
 // where node is in the line, or -1
 int moku_review_find(const moku_review* r, const moku_node* node);
 
-// points the move at i lost compared to the best one, or -1 when it isn't known
-float moku_review_lost(const moku_review* r, int i);
+// whether katago has looked at the move to node for long enough
+bool moku_review_exact(const moku_node* node);
 
-// whether katago has looked at that move for long enough
-bool moku_review_exact(const moku_review* r, int i);
+// fills out with the biggest mistakes of color, or of both players for MOKU_EMPTY, the worst first; returns how many there
+// are, at most o->mistakes; a mistake loses a point or more
+int moku_review_mistakes(const moku_review* r, const moku_review_options* o, int color, moku_node* out[]);
 
-// fills out with where the biggest mistakes of color are, or of both players for MOKU_EMPTY, the worst first; returns
-// how many there are, at most max; a mistake loses a point or more
-int moku_review_mistakes(const moku_review* r, int color, int max, int out[]);
-
-// points color lost to mistakes
+// points color lost to mistakes that were played
 float moku_review_total(const moku_review* r, int color);
 
 #endif

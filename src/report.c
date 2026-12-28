@@ -55,8 +55,8 @@ static void draw_controls(moku_report* p, Rectangle r, const moku_tree* t, moku_
     draw_number(p, (Rectangle){ x + width - 62.0f, y, 62.0f, 26.0f }, 1, 1000000, &o->visits);
 
     // what the second step adds is worth knowing before it is turned on
-    moku_review_options with = { o->visits, o->mistakes, true };
-    moku_review_options without = { o->visits, o->mistakes, false };
+    moku_review_options with = { o->visits, o->mistakes, true, o->taken };
+    moku_review_options without = { o->visits, o->mistakes, false, o->taken };
     double extra = moku_review_progress(review, &with).visits - moku_review_progress(review, &without).visits;
     bool deep = o->visits >= MOKU_REVIEW_CHECK;
     bool here = moku_review_find(review, t->cursor) >= 0;
@@ -66,6 +66,11 @@ static void draw_controls(moku_report* p, Rectangle r, const moku_tree* t, moku_
     GuiEnable();
     const char* note = deep ? "already this deep" : (here && extra > 0.0 && p->speed > 0.0) ? time_text(extra, p->speed) : "";
     moku_ui_text_right(note, x + width, y + 1.0f, MOKU_SMALL, MOKU_MUTED);
+
+    if (review->n_all > review->n_line) {
+        y += 24.0f;
+        GuiCheckBox((Rectangle){ x, y, 16.0f, 16.0f }, "Include moves I took back", &o->taken);
+    }
 
     y += 26.0f;
     moku_progress progress = moku_review_progress(review, o);
@@ -107,7 +112,7 @@ static void draw_controls(moku_report* p, Rectangle r, const moku_tree* t, moku_
 }
 
 // black's win rate as a line and the lead as bars, with a dot on each mistake; a click goes to that move
-static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, const int* mistakes, int n_mistakes) {
+static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, moku_node* const* mistakes, int n_mistakes) {
     moku_ui_card(r);
     moku_ui_text("Black's win rate", r.x + pad, r.y + 9.0f, r.width, MOKU_SMALL, MOKU_ACCENT);
     moku_ui_text("Score lead", r.x + pad + 112.0f, r.y + 9.0f, r.width, MOKU_SMALL, lead_color);
@@ -164,8 +169,9 @@ static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t,
         DrawLineEx(from, to, 2.0f, MOKU_ACCENT);
     }
     for (int i = 0; i < n_mistakes; i++) {
-        const moku_analysis* a = review->line[mistakes[i]]->analysis;
-        Vector2 pos = { left + (float)mistakes[i] * step, middle + half * (1.0f - 2.0f * a->winrate) };
+        int at = moku_review_find(review, mistakes[i]);
+        if (at == -1) continue; // it was taken back
+        Vector2 pos = { left + (float)at * step, middle + half * (1.0f - 2.0f * mistakes[i]->analysis->winrate) };
         DrawCircleV(pos, 4.5f, MOKU_INSET);
         DrawCircleV(pos, 3.5f, (Color){ 232, 102, 74, 255 });
     }
@@ -180,7 +186,7 @@ static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t,
 }
 
 // the mistakes, the worst first; a click goes to the position before one
-static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, const int* mistakes, int n, int* most) {
+static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t, const moku_review* review, moku_node* const* mistakes, int n, int* most) {
     static const char* const titles[] = { "Move", "Played", "Best", "Points lost" };
     static const float columns[] = { 0.0f, 66.0f, 118.0f, 170.0f };
     moku_ui_card(r);
@@ -200,19 +206,19 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
     bool rough = false; // whether the mouse is on a number with a ~
     BeginScissorMode((int)view.x, (int)view.y, (int)view.width, (int)view.height);
     for (int i = 0; i < n; i++) {
-        const moku_node* node = review->line[mistakes[i]];
-        const moku_node* before = review->line[mistakes[i] - 1];
+        const moku_node* node = mistakes[i];
+        const moku_node* before = node->parent;
         Rectangle row = { list.x, list.y + p->scroll.y + (float)i * row_height, list.width, row_height };
-        bool exact = moku_review_exact(review, mistakes[i]);
+        bool exact = moku_review_exact(node);
         bool hovered = CheckCollisionPointRec(mouse, row) && CheckCollisionPointRec(mouse, view);
         if (hovered || t->cursor == before) DrawRectangleRec(row, MOKU_EDGE);
         if (hovered) {
             rough = !exact;
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) t->cursor = review->line[mistakes[i] - 1];
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) t->cursor = node->parent;
         }
         int number = 0;
-        for (int k = 1; k <= mistakes[i]; k++) number += review->line[k]->color != MOKU_EMPTY;
-        float lost = moku_review_lost(review, mistakes[i]);
+        for (const moku_node* k = node; k != NULL; k = k->parent) number += k->color != MOKU_EMPTY;
+        float lost = moku_analysis_lost(node);
         float y = row.y + 4.0f;
         moku_ui_text(TextFormat("%d", number), x, y, 40.0f, MOKU_BODY, MOKU_TEXT);
         DrawCircleV((Vector2){ x + 44.0f, row.y + row_height / 2.0f }, 6.0f, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
@@ -221,7 +227,11 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
             moku_ui_text(moku_ui_point(&node->board, before->analysis->moves[0].point), x + columns[2], y, 50.0f, MOKU_BODY, MOKU_TEXT);
         }
         moku_ui_text(TextFormat("%s%.1f", exact ? "" : "~", lost), x + columns[3], y, 50.0f, MOKU_BODY, MOKU_TEXT);
-        float bar = (width - columns[3] - 66.0f) * lost / moku_review_lost(review, mistakes[0]);
+        if (moku_review_find(review, node) == -1) {
+            moku_ui_text("taken back", x + columns[3] + 52.0f, y + 1.0f, 100.0f, MOKU_SMALL, MOKU_MUTED);
+            continue;
+        }
+        float bar = (width - columns[3] - 66.0f) * lost / moku_analysis_lost(mistakes[0]);
         DrawRectangleRec((Rectangle){ x + columns[3] + 52.0f, row.y + 8.0f, bar, 8.0f }, moku_render_loss_color(lost));
     }
     EndScissorMode();
@@ -237,10 +247,11 @@ void moku_report_draw(moku_report* p, Rectangle area, Vector2 mouse, moku_tree* 
     if (r->n_line == 0) {
         return; // there was no memory for it
     }
-    int mistakes[MOKU_MISTAKES_MAX];
-    int n = moku_review_mistakes(r, p->player, o->mistakes, mistakes);
-    draw_controls(p, (Rectangle){ area.x, area.y, area.width, 124.0f }, t, r, o);
-    float y = area.y + 124.0f + gap;
+    moku_node* mistakes[MOKU_MISTAKES_MAX];
+    int n = moku_review_mistakes(r, o, p->player, mistakes);
+    float height = (r->n_all > r->n_line) ? 148.0f : 124.0f; // with a choice about moves that were taken back
+    draw_controls(p, (Rectangle){ area.x, area.y, area.width, height }, t, r, o);
+    float y = area.y + height + gap;
     draw_graph(p, (Rectangle){ area.x, y, area.width, 128.0f }, mouse, t, r, mistakes, n);
     y += 128.0f + gap;
     draw_mistakes(p, (Rectangle){ area.x, y, area.width, area.y + area.height - y }, mouse, t, r, mistakes, n, &o->mistakes);

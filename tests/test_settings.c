@@ -33,7 +33,7 @@ static bool loaded(const char* text) {
 
 static bool is_default(void) {
     return s.human[0] == '\0' && s.play.color == MOKU_BLACK && s.play.rank == 8 && s.play.handicap == 0 && s.play.teach && s.play.limit == 3
-        && s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
+        && s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.review.taken && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
         && s.config[0] == '\0' && s.view.suggestions && s.view.lines && !s.view.territory && s.view.coordinates;
 }
 
@@ -66,7 +66,7 @@ static int test_save_and_load(void) {
     mu_check_strings_equal(s.model, before.model);
     mu_check_strings_equal(s.config, before.config);
     mu_check(s.visits == 1000000 && s.size == 9 && s.rules == 5 && s.komi == -7.5);
-    mu_check(s.review.visits == 400 && s.review.mistakes == 50 && !s.review.check && s.speed == 9000);
+    mu_check(s.review.visits == 400 && s.review.mistakes == 50 && !s.review.check && !s.review.taken && s.speed == 9000);
     mu_check(strcmp(s.human, "/h/d.bin.gz") == 0 && s.play.color == MOKU_EMPTY && s.play.rank == MOKU_FULL_STRENGTH);
     mu_check(s.play.handicap == 9 && !s.play.teach && s.play.limit == 50);
     mu_check(!s.view.suggestions && !s.view.lines && s.view.territory && !s.view.coordinates);

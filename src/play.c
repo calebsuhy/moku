@@ -154,6 +154,7 @@ void moku_play_update(moku_play* p, moku_tree* t, const moku_analyst* a, const m
         }
         if (moku_analysis_lost(p->at) >= (float)o->limit) {
             p->bad = true;
+            moku_sgf_set_text(t, p->at, "BM", "1"); // the usual mark for a bad move, which a review looks for
             return;
         }
         p->fine = p->at;
@@ -166,11 +167,25 @@ bool moku_play_can_move(const moku_play* p, const moku_tree* t) {
     return !p->on || (!p->bad && t->cursor->board.to_move == p->color);
 }
 
+// whether node is a later variation of the same position than other, which may be NULL
+static bool comes_later(const moku_node* node, const moku_node* other) {
+    while (other != NULL && other != node) {
+        other = other->next_sibling;
+        if (other == node) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void moku_play_moved(moku_play* p, moku_tree* t, double now) {
     if (!p->on) {
         return;
     }
     if (p->main) moku_tree_promote(t);
+    while (comes_later(t->cursor, p->undone) && moku_tree_reorder(t, -1)) {} // the game goes before what was tried
+    p->undone = NULL;
     p->at = t->cursor;
     p->since = now;
     if (moku_tree_passes(t) >= 2) {
@@ -180,13 +195,16 @@ void moku_play_moved(moku_play* p, moku_tree* t, double now) {
 }
 
 void moku_play_take_back(moku_play* p, moku_tree* t) {
+    const moku_node* undone = p->at;
     moku_node* node = p->at->parent;
     while (node != NULL && node->board.to_move != p->color) {
+        undone = node;
         node = node->parent;
     }
     if (!p->on || node == NULL) {
         return;
     }
+    p->undone = undone;
     p->at = node;
     p->bad = false;
     p->look = MOKU_LOOK_NONE;

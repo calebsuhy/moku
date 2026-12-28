@@ -79,7 +79,7 @@ A game has its own last position, apart from the one on screen, so looking at ea
 
 To play at a rank, KataGo's second network says how likely a player of that rank is to choose each point, and one is picked at random with those odds. Whether to pass comes from the strong network, since people often pass too early or too late. At full strength, it plays the strong network's favorite move.
 
-A bad move is found the same way as in a review, by comparing the lead before and after it. That is why KataGo thinks about both positions before it answers.
+A bad move is found the same way as in a review, by comparing the lead before and after it. That is why KataGo thinks about both positions before it answers. The move gets the `BM` property, the usual mark for a bad move in SGF, and a review also looks for that mark next to the line it is about. This way, moves that were taken back still show up after the game was saved and opened again.
 
 ## Reviewing
 

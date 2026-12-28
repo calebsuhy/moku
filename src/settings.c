@@ -16,7 +16,7 @@
 
 moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
-        .review = { .visits = 100, .mistakes = 5, .check = true },
+        .review = { .visits = 100, .mistakes = 5, .check = true, .taken = true },
         .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 } }; // 12 kyu
 }
 
@@ -116,6 +116,7 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_bool(json, "territory", &s->view.territory);
     read_bool(json, "coordinates", &s->view.coordinates);
     read_bool(json, "review_check", &s->review.check);
+    read_bool(json, "review_taken", &s->review.taken);
     read_bool(json, "play_teach", &s->play.teach);
     cJSON_Delete(json);
 
@@ -154,6 +155,7 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddNumberToObject(json, "review_visits", s->review.visits) != NULL
         && cJSON_AddNumberToObject(json, "review_mistakes", s->review.mistakes) != NULL
         && cJSON_AddBoolToObject(json, "review_check", s->review.check) != NULL
+        && cJSON_AddBoolToObject(json, "review_taken", s->review.taken) != NULL
         && cJSON_AddNumberToObject(json, "play_color", s->play.color) != NULL
         && cJSON_AddNumberToObject(json, "play_rank", s->play.rank) != NULL
         && cJSON_AddNumberToObject(json, "play_handicap", s->play.handicap) != NULL

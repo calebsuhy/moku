@@ -78,23 +78,23 @@ static int test_mistakes(void) {
     moku_tree t = parsed(GAME);
     moku_review r = { 0 };
     moku_review_update(&r, &t);
-    int out[MOKU_MISTAKES_MAX];
-    mu_check(moku_review_lost(&r, 1) < 0.0f && moku_review_mistakes(&r, MOKU_EMPTY, 5, out) == 0);
+    moku_node* out[MOKU_MISTAKES_MAX];
+    mu_check(moku_analysis_lost(r.line[1]) < 0.0f && moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 5 }, MOKU_EMPTY, out) == 0);
 
     // black loses 3, white 1.5, black gains, white loses 4, black loses 0.9, and white 1
     answer_all(&t, &r, 100, (float[]){ 6, 3, 4.5f, 5, 9, 8.1f, 9.1f });
-    mu_check(moku_review_lost(&r, 0) < 0.0f && near(moku_review_lost(&r, 1), 3.0f) && near(moku_review_lost(&r, 2), 1.5f));
-    mu_check(moku_review_lost(&r, 3) == 0.0f && near(moku_review_lost(&r, 5), 0.9f));
-    mu_check(moku_review_mistakes(&r, MOKU_EMPTY, 5, out) == 4 && out[0] == 4 && out[1] == 1 && out[2] == 2 && out[3] == 6);
-    mu_check(moku_review_mistakes(&r, MOKU_EMPTY, 2, out) == 2 && out[0] == 4 && out[1] == 1);
-    mu_check(moku_review_mistakes(&r, MOKU_EMPTY, 0, out) == 0);
-    mu_check(moku_review_mistakes(&r, MOKU_BLACK, 5, out) == 1 && out[0] == 1);
-    mu_check(moku_review_mistakes(&r, MOKU_WHITE, 1, out) == 1 && out[0] == 4);
+    mu_check(moku_analysis_lost(r.line[0]) < 0.0f && near(moku_analysis_lost(r.line[1]), 3.0f) && near(moku_analysis_lost(r.line[2]), 1.5f));
+    mu_check(moku_analysis_lost(r.line[3]) == 0.0f && near(moku_analysis_lost(r.line[5]), 0.9f));
+    mu_check(moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 5 }, MOKU_EMPTY, out) == 4 && out[0] == r.line[4] && out[1] == r.line[1] && out[2] == r.line[2] && out[3] == r.line[6]);
+    mu_check(moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 2 }, MOKU_EMPTY, out) == 2 && out[0] == r.line[4] && out[1] == r.line[1]);
+    mu_check(moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 0 }, MOKU_EMPTY, out) == 0);
+    mu_check(moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 5 }, MOKU_BLACK, out) == 1 && out[0] == r.line[1]);
+    mu_check(moku_review_mistakes(&r, &(moku_review_options){ .mistakes = 1 }, MOKU_WHITE, out) == 1 && out[0] == r.line[4]);
     mu_check(near(moku_review_total(&r, MOKU_BLACK), 3.0f) && near(moku_review_total(&r, MOKU_WHITE), 6.5f));
 
     // the best move loses nothing, whatever the numbers say
     answer(&t, r.line[3], 100, 5.0f, r.line[4]->point);
-    mu_check(moku_review_lost(&r, 4) == 0.0f);
+    mu_check(moku_analysis_lost(r.line[4]) == 0.0f);
     moku_review_reset(&r);
     moku_tree_free(&t);
     mu_end();
@@ -137,7 +137,7 @@ static int test_order(void) {
         mu_check(moku_review_next(&r, &t, &o, &visits) == r.line[expected[i]]); // until it is done
         answer(&t, r.line[expected[i]], 1000, leads[expected[i]], 0);
     }
-    mu_check(moku_review_exact(&r, 1) && moku_review_exact(&r, 4) && !moku_review_exact(&r, 2));
+    mu_check(moku_review_exact(r.line[1]) && moku_review_exact(r.line[4]) && !moku_review_exact(r.line[2]));
     mu_check(moku_review_next(&r, &t, &o, &visits) == NULL && !r.running);
     p = moku_review_progress(&r, &o);
     mu_check(p.done == 2 && p.total == 2 && p.visits == 0);
@@ -149,6 +149,43 @@ static int test_order(void) {
     mu_check(moku_review_progress(&r, &o).done == 4);
     o.check = false;
     mu_check(moku_review_progress(&r, &o).visits == 3 * 400);
+    moku_review_reset(&r);
+    moku_tree_free(&t);
+    mu_end();
+}
+
+// moves that were taken back after moku stopped the player
+static int test_taken(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[9];B[aa](;W[bb];B[cc])(;W[dd]BM[1])(;W[ee])(;W[ff]BM[1];B[gg]BM[1]))");
+    moku_review r = { 0 };
+    mu_check(moku_review_update(&r, &t) && r.n_line == 4 && r.n_all == 6); // not what comes after one
+    moku_node* bad = r.line[4];
+    mu_check(bad == r.line[2]->next_sibling && moku_review_find(&r, bad) == -1);
+
+    // a mark in the line itself is an ordinary move, and one that comes later is found too
+    moku_sgf_set_text(&t, r.line[3], "BM", "1");
+    moku_sgf_set_text(&t, bad->next_sibling, "BM", "1");
+    mu_check(moku_review_update(&r, &t) && r.n_line == 4 && r.n_all == 7);
+    moku_sgf_set_text(&t, bad->next_sibling, "BM", "");
+    mu_check(moku_review_update(&r, &t) && r.n_all == 6);
+
+    // only counted when asked for, and never in the total
+    answer_all(&t, &r, 100, (float[]){ 0, 0, 2, 2 });
+    moku_review_options o = { .visits = 100, .mistakes = 5 };
+    moku_node* out[MOKU_MISTAKES_MAX];
+    mu_check(moku_review_mistakes(&r, &o, MOKU_EMPTY, out) == 1 && moku_review_progress(&r, &o).done == 4);
+    o.taken = true;
+    mu_check(moku_review_progress(&r, &o).done == 4 && moku_review_progress(&r, &o).total == 6);
+    moku_review_start(&r, &t);
+    int visits;
+    mu_check(moku_review_next(&r, &t, &o, &visits) == bad);
+    answer(&t, bad, 100, 9.0f, 0);
+    mu_check(moku_review_next(&r, &t, &o, &visits) == r.line[5]);
+    answer(&t, r.line[5], 100, 5.0f, 0);
+    mu_check(moku_review_next(&r, &t, &o, &visits) == NULL);
+    mu_check(moku_review_mistakes(&r, &o, MOKU_WHITE, out) == 3 && out[0] == bad && out[1] == r.line[5] && out[2] == r.line[2]);
+    mu_check(near(moku_review_total(&r, MOKU_WHITE), 2.0f));
     moku_review_reset(&r);
     moku_tree_free(&t);
     mu_end();
@@ -185,6 +222,7 @@ int main(void) {
     failed += mu_run(test_line);
     failed += mu_run(test_mistakes);
     failed += mu_run(test_order);
+    failed += mu_run(test_taken);
     failed += mu_run(test_limit);
     return failed != 0;
 }

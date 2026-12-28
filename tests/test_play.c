@@ -140,6 +140,7 @@ static int test_teaching(void) {
     answer(&t, bad, 200, 6.5f, at(&t, 6, 6));
     moku_play_update(&p, &t, &a, &o, 5.0);
     mu_check(p.bad && t.cursor == bad && !moku_play_can_move(&p, &t));
+    mu_check(moku_tree_prop(bad, "BM") != NULL && moku_tree_prop(before, "BM") == NULL);
 
     // looking doesn't end it, and stepping away hides what was shown
     moku_play_look(&p, &t, MOKU_LOOK_BETTER);
@@ -183,6 +184,43 @@ static int test_teaching(void) {
     moku_tree_forget_analysis(&t);
     moku_play_update(&p, &t, &a, &o, 14.0);
     mu_check(!p.bad && p.on);
+    moku_tree_free(&t);
+    mu_end();
+}
+
+// in a game from the middle of another one, the moves that count go before the ones that were taken back
+static int test_order(void) {
+    mu_start();
+    moku_tree t;
+    moku_sgf_error error;
+    mu_check(moku_sgf_parse(&t, "(;SZ[9];B[aa];W[bb];B[cc])", &error));
+    moku_tree_start(&t);
+    moku_tree_forward(&t);
+    moku_tree_forward(&t);
+    moku_node* start = t.cursor;
+    moku_node* old = start->first_child;
+    moku_play_options o = { .color = MOKU_BLACK, .rank = MOKU_FULL_STRENGTH };
+    static moku_analyst a;
+    moku_play p = { 0 };
+    moku_play_start(&p, &t, &o, false, 0.0, 7);
+    play(&p, &t, 4, 4, 1.0);
+    moku_node* first = t.cursor;
+    mu_check(start->first_child == old && old->next_sibling == first); // the game that was there stays the main line
+    answer(&t, t.cursor, 200, 0.0f, at(&t, 6, 6));
+    moku_play_update(&p, &t, &a, &o, 2.0);
+    mu_check(t.cursor->parent == first);
+    moku_play_take_back(&p, &t);
+    play(&p, &t, 5, 5, 3.0);
+    moku_node* second = t.cursor;
+    mu_check(start->first_child == old && old->next_sibling == second && second->next_sibling == first);
+    moku_play_take_back(&p, &t);
+    play(&p, &t, 3, 3, 4.0);
+    mu_check(old->next_sibling == t.cursor && t.cursor->next_sibling == second && second->next_sibling == first);
+
+    // the same move again stays where it is
+    moku_play_take_back(&p, &t);
+    play(&p, &t, 3, 3, 5.0);
+    mu_check(old->next_sibling == t.cursor && t.cursor->next_sibling == second && start->last_child == first);
     moku_tree_free(&t);
     mu_end();
 }
@@ -270,6 +308,7 @@ int main(void) {
     failed += mu_run(test_handicap);
     failed += mu_run(test_turns);
     failed += mu_run(test_teaching);
+    failed += mu_run(test_order);
     failed += mu_run(test_choice);
     failed += mu_run(test_end);
     return failed != 0;

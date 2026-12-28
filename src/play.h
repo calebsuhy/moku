@@ -30,11 +30,12 @@ typedef struct moku_play {
     bool over;              // whether one has just ended
     int color;              // the player's
     int rank;
-    bool main;              // whether the game is the main line, which takes moves out of it when they are taken back
+    bool main;              // whether the game is to be the main line
     moku_node* at;          // the last position of the game, which isn't always the one on screen
     bool bad;               // whether it waits because the player's move there was bad
     moku_look look;
     bool show;              // whether to show what katago thinks
+    const moku_node* undone; // the move taken back last, which the one in its place goes before, or NULL
     const moku_node* fine;  // the last move that was checked, or that the player wants to keep
     double since;           // when the last move was made
     unsigned seed;          // for choosing moves
