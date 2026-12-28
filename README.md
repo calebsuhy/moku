@@ -58,7 +58,9 @@ Undo takes back moves, stones, marks, and changes to variations. It leaves comme
 
 ## Counting
 
-After two passes, moku shows which stones KataGo thinks are dead, whose each point is, and the score. Click stones to switch them between dead and alive, and click an empty area to leave it out or count it again. Accept puts the result in the game, and Resume goes back to playing. The Count button does the same at any time, though the score means little before the borders are closed.
+After two passes, or with the Count button, moku shows which stones KataGo thinks are dead, whose each point is, and the score. Click stones to switch them between dead and alive, and click an empty area to leave it out or count it again.
+
+A final count only includes areas that one color has closed off, and Accept puts its result in the game. An estimate also includes KataGo's guess for the open areas, which is why it can't be saved. moku starts with a final count when both players have passed, or at the end of a game whose file has a result in points, and with an estimate anywhere else. You can always switch.
 
 Territory and captures count under Japanese and Korean rules, and stones and territory under the others. Points in a seki are nobody's when KataGo sees it that way. Without KataGo, every stone starts out alive.
 
@@ -74,8 +76,8 @@ The settings are in `~/Library/Application Support/moku/settings.json` on a Mac 
 | --- | --- |
 | Click | play a stone |
 | P | pass |
-| C | count the score |
-| Enter, Escape | save the result of the count, or go back to playing |
+| C | count the score, and switch between an estimate and a final count |
+| Enter, Escape | save the result of a final count, or close the count |
 | Left, Right | back and forward one move |
 | Up, Down | previous and next variation |
 | Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |

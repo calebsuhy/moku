@@ -122,6 +122,9 @@ static int test_katago(void) {
     mu_check(counts(&s, &t, "B+1")); // finds the dead stone
     set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.8f, -0.9f, -0.9f });
     mu_check(counts(&s, &t, "B+6")); // gives a point both touch to one
+    s.final = true;
+    mu_check(counts(&s, &t, "B+1")); // but not in the end
+    s.final = false;
     set_owner(t.root, &a, (float[]){ 0.2f, 0.9f, 0.1f, -0.9f, -0.9f });
     mu_check(counts(&s, &t, "W+5")); // an unclear stone lives, and its area is nobody's
     set_owner(t.root, &a, (float[]){ 0.9f, 0.9f, 0.1f, -0.9f, -0.2f });
@@ -175,6 +178,39 @@ static int test_position(void) {
     mu_end();
 }
 
+static int test_final(void) {
+    mu_start();
+    static const struct {
+        const char* text;
+        bool end; // whether to count at the end instead of the start
+        bool final;
+    } games[] = {
+        { "(;SZ[5];B[aa];W[bb])", true, false },
+        { "(;SZ[5];B[aa];W[bb];B[])", true, false },
+        { "(;SZ[5];B[aa];W[bb];B[];W[])", true, true },
+        { "(;SZ[5]RE[W+0.5];B[aa];W[bb])", true, true },
+        { "(;SZ[5]RE[W+0.5];B[aa];W[bb])", false, false },
+        { "(;SZ[5]RE[B+12];B[aa];W[bb])", true, true },
+        { "(;SZ[5]RE[0];B[aa];W[bb])", true, true },
+        { "(;SZ[5]RE[Draw];B[aa];W[bb])", true, true },
+        { "(;SZ[5]RE[B+R];B[aa];W[bb])", true, false },
+        { "(;SZ[5]RE[W+Time];B[aa];W[bb])", true, false },
+        { "(;SZ[5]RE[B+];B[aa];W[bb])", true, false },
+        { "(;SZ[5]RE[B];B[aa];W[bb])", true, false },
+        { "(;SZ[5]RE[?];B[aa];W[bb])", true, false },
+        { "(;SZ[5]RE[];B[aa];W[bb])", true, false }
+    };
+    for (size_t i = 0; i < sizeof(games) / sizeof(games[0]); i++) {
+        moku_tree t = parsed(games[i].text);
+        if (games[i].end) moku_tree_end(&t);
+        moku_score s;
+        moku_score_start(&s, &t);
+        mu_check(s.final == games[i].final);
+        moku_tree_free(&t);
+    }
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_territory);
@@ -182,5 +218,6 @@ int main(void) {
     failed += mu_run(test_handicap);
     failed += mu_run(test_katago);
     failed += mu_run(test_position);
+    failed += mu_run(test_final);
     return failed != 0;
 }

@@ -1,4 +1,4 @@
-// counts the points when a game is over
+// counts the points of a finished game, or estimates them before that
 #ifndef MOKU_SCORE_H
 #define MOKU_SCORE_H
 
@@ -12,6 +12,7 @@
 typedef struct moku_score {
     const moku_node* node;       // the position, or NULL when nothing is being counted
     int version;                 // of the tree when it started
+    bool final;                  // whether only enclosed areas count, instead of katago's guess for the others too
     bool chosen;                 // whether the player has corrected it, so katago no longer changes it
     bool dead[MOKU_BOARD_CELLS];   // stones that are
     bool nobody[MOKU_BOARD_CELLS]; // points that don't count, whoever is around them
@@ -26,7 +27,8 @@ typedef struct moku_score {
     double lead;                 // points black is ahead by
 } moku_score;
 
-// starts counting the position on screen
+// starts counting the position on screen; the count is final when both players have passed, or at the end of a line in a
+// game with a result in points, since many files leave the passes out
 void moku_score_start(moku_score* s, const moku_tree* t);
 
 // counts again, with what katago thinks by now unless the player has corrected it, and stops when the position on screen

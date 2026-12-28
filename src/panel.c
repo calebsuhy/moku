@@ -516,7 +516,7 @@ static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
 
 // the count, with the buttons that end it
 static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const char* katago) {
-    const moku_score* s = p->score;
+    moku_score* s = p->score;
     bool captures = moku_rules[moku_rules_find(t->root)].captures;
     const int* others = captures ? s->captures : s->stones;
     const char* names[] = { "Territory", captures ? "Captures" : "Stones", "Komi", "Total" };
@@ -525,6 +525,10 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const cha
     float x = r.x + pad;
     float y = r.y + pad;
     float width = r.width - 2.0f * pad;
+    int kind = s->final;
+    GuiToggleGroup((Rectangle){ x, y, (width - 2.0f) / 2.0f, 26.0f }, "Estimate;Final", &kind);
+    s->final = kind == 1;
+    y += 34.0f;
     moku_ui_text(moku_score_result(s), x, y, width, 20.0f, MOKU_ACCENT);
     moku_ui_text_right("Black", x + width * 0.7f, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
     moku_ui_text_right("White", x + width, y + 6.0f, MOKU_SMALL, MOKU_MUTED);
@@ -537,14 +541,13 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t, const cha
         }
         y += 21.0f;
     }
-    y += 8.0f;
+    y += 4.0f;
     moku_ui_text(TextFormat("KataGo: %s", katago), x, y, width, MOKU_SMALL, MOKU_MUTED);
-    moku_ui_text("Click stones to switch them between dead and alive.", x, y + 18.0f, width, MOKU_SMALL, MOKU_MUTED);
-    moku_ui_text("Click an empty area to count it or leave it out.", x, y + 36.0f, width, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_text("Click a group to switch it, or an area to leave it out.", x, y + 17.0f, width, MOKU_SMALL, MOKU_MUTED);
     float half = (width - gap) / 2.0f;
     y = r.y + r.height - pad - 28.0f;
-    if (GuiButton((Rectangle){ x, y, half, 28.0f }, "Accept")) p->accept = true;
-    if (GuiButton((Rectangle){ x + half + gap, y, half, 28.0f }, "Resume")) p->resume = true;
+    if (s->final && GuiButton((Rectangle){ x, y, half, 28.0f }, "Accept")) p->accept = true;
+    if (GuiButton((Rectangle){ x + half + gap, y, half, 28.0f }, (moku_tree_passes(t) >= 2) ? "Resume" : "Close")) p->resume = true;
 }
 
 void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_view* view, const char* katago, int point) {

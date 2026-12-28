@@ -124,7 +124,7 @@ static bool update_files(app* m) {
 }
 
 static void start_count(app* m) {
-    if (m->score.node == NULL) moku_score_start(&m->score, &m->tree);
+    if (m->score.node != m->tree.cursor) moku_score_start(&m->score, &m->tree);
     m->panel.editing = false; // the count takes the place of the tools
 }
 
@@ -159,12 +159,15 @@ static void read_keys(app* m) {
     if (moku_ui_key(KEY_DOWN)) moku_tree_next(t);
     if (IsKeyPressed(KEY_HOME)) moku_tree_start(t);
     if (IsKeyPressed(KEY_END)) moku_tree_end(t);
-    if (IsKeyPressed(KEY_C)) start_count(m);
+    if (IsKeyPressed(KEY_C)) {
+        if (m->score.node == t->cursor) m->score.final = !m->score.final;
+        else start_count(m);
+    }
     if (IsKeyPressed(KEY_P)) {
         if (moku_tree_passes(t) < 2) moku_tree_pass(t);
         if (moku_tree_passes(t) >= 2) start_count(m);
     }
-    if (m->score.node != NULL && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
+    if (m->score.node != NULL && m->score.final && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
     if (m->score.node != NULL && IsKeyPressed(KEY_ESCAPE)) m->panel.resume = true;
     if (m->panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
         moku_panel_commit(&m->panel, t);
@@ -275,7 +278,9 @@ static void draw_controls(app* m, const moku_analysis* a) {
     }
 
     const char* message = (GetTime() < m->message_until) ? m->files.message : "";
-    if (m->score.node != NULL && m->panel_w == 0) message = TextFormat("%s, Enter saves it, Escape plays on", moku_score_result(&m->score));
+    if (m->score.node != NULL && m->panel_w == 0) {
+        message = TextFormat(m->score.final ? "%s, Enter saves it, Escape closes" : "Estimate %s, C for final, Escape closes", moku_score_result(&m->score));
+    }
     bool changed = m->tree.changed || m->panel.edit.changed;
     moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message);
     if (clicked != MOKU_MENU_NONE) m->item = clicked;

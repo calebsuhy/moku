@@ -1,12 +1,18 @@
 #include "score.h"
 #include "rules.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 void moku_score_start(moku_score* s, const moku_tree* t) {
-    *s = (moku_score){ .node = t->cursor, .version = t->version };
+    const moku_prop* result = moku_tree_prop(t->root, "RE");
+    const char* text = (result != NULL) ? result->values->text : "";
+    bool draw = strcmp(text, "0") == 0 || strcmp(text, "Draw") == 0;
+    bool points = draw || ((text[0] == 'B' || text[0] == 'W') && text[1] == '+' && isdigit((unsigned char)text[2]));
+    bool final = moku_tree_passes(t) >= 2 || (points && t->cursor->first_child == NULL);
+    *s = (moku_score){ .node = t->cursor, .version = t->version, .final = final };
 }
 
 // decides from katago's ownership which groups are dead and who gets which empty points
@@ -37,7 +43,7 @@ moku_board moku_score_live(const moku_score* s) {
     return live;
 }
 
-// finds whose each empty or dead point is: the only color around its area, or whoever katago gives it to when both are
+// finds whose each empty or dead point is: the only color around its area, or whoever katago gives it to in an estimate
 static void find_owners(moku_score* s) {
     const moku_board* b = &s->node->board;
     moku_board live = moku_score_live(s);
@@ -59,7 +65,7 @@ static void find_owners(moku_score* s) {
             int q = cells[i];
             seen[q] = true;
             if (s->nobody[q]) continue;
-            if (around[MOKU_BLACK] && around[MOKU_WHITE]) s->owner[q] = s->likely[q];
+            if (around[MOKU_BLACK] && around[MOKU_WHITE]) s->owner[q] = s->final ? MOKU_EMPTY : s->likely[q];
             else if (around[MOKU_BLACK]) s->owner[q] = MOKU_BLACK;
             else if (around[MOKU_WHITE]) s->owner[q] = MOKU_WHITE;
         }

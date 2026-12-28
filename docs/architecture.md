@@ -71,7 +71,7 @@ A question holds the stones that were set up and the moves since, not just the p
 
 ## Counting
 
-A group is dead when KataGo gives its points to the opponent, taken over the whole group, so its stones never disagree. With the dead stones gone, every empty area that touches one color belongs to it. When an area touches both, usually because a border isn't quite closed, KataGo's opinion decides each point, and without KataGo it is nobody's.
+A group is dead when KataGo gives its points to the opponent, taken over the whole group, so its stones never disagree. With the dead stones gone, every empty area that touches one color belongs to it. An area that touches both is nobody's in a final count. In an estimate, KataGo's opinion decides each of its points.
 
 The count is redone every frame, so it follows KataGo as it thinks longer. The first correction by the player ends that. It belongs to one position and stops by itself when anything else is on screen.
 
