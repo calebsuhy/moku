@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
     while (!WindowShouldClose()) {
         // files and board size
         if (shortcut(KEY_O)) {
-            own = open_game(&t, path) || own;
+            own = open_game(&t, path);
         }
         else if (shortcut(KEY_S)) {
             own = save_game(&t, path, own);
