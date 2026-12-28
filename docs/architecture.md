@@ -24,7 +24,7 @@ Nodes come from the tree's arena. Nothing in a game is freed on its own, so clos
 
 The reader is a recursive descent parser with one function per grammar rule. A node keeps every property from the file as plain text, including the ones moku has no use for, so saving a game loses nothing.
 
-Files are read leniently, since real ones break the rules. The moves in a file are played even if they break the ko rule, and are only refused when they are off the board or suicide.
+Files are read leniently, since real ones break the rules. The moves in a file are played even if they break the ko rule, and are only refused when they are off the board or suicide. A node that adds or removes stones and also has a move becomes two nodes, so every node is one or the other.
 
 ## KataGo
 
@@ -38,7 +38,7 @@ Each question gets a new number, and an answer only counts if it has the number 
 
 An answer is checked completely before any of it is used, then stored in the node, from the tree's arena. Coming back to a position shows it again right away, and closing a game frees it with everything else.
 
-A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
+A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. Captures from before the setup are added to the komi when the rules count them. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
 
 [cJSON](https://github.com/DaveGamble/cJSON) reads the answers. It is in `third_party`, version 1.7.19, unchanged.
 

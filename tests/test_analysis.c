@@ -82,6 +82,10 @@ static int test_question(void) {
     mu_check(asks("(;SZ[9]HA[2]AB[cc][gg];W[ee])", "\"initialPlayer\":\"W\""));
     mu_check(asks("(;SZ[9]HA[2]AB[cc][gg];W[ee])", "\"moves\":[[\"W\",\"E5\"  ]]"));
 
+    // a move that shares its node with added or removed stones comes after them
+    mu_check(asks("(;SZ[9];B[aa];W[cc]AB[bb])", "[[\"B\",\"A9\"  ],[\"B\",\"B8\"  ]],\"moves\":[[\"W\",\"C7\"  ]]"));
+    mu_check(asks("(;SZ[9];B[aa];W[cc]AE[aa])", "\"initialStones\":[],\"moves\":[[\"W\",\"C7\"  ]]"));
+
     // a setup in the middle starts over from there, and a comment does not
     mu_check(asks("(;SZ[9];B[aa];AW[bb];B[cc])", "[[\"B\",\"A9\"  ],[\"W\",\"B8\"  ]],\"moves\":[[\"B\",\"C7\"  ]]"));
     mu_check(asks("(;SZ[9];B[aa];PL[B];B[cc])", "\"initialPlayer\":\"B\",\"initialStones\":[[\"B\",\"A9\"  ]],\"moves\":[[\"B\",\"C7\"  ]]"));
@@ -119,6 +123,12 @@ static int test_rules_and_komi(void) {
         mu_check(asks(game, part));
     }
     mu_check(asks("(;SZ[9])", "\"rules\":\"japanese\",\"komi\":6.5,"));
+
+    // black takes one stone and white two before the turn is changed, which starts over from the stones on the board
+#define FIGHT "AW[aa]AB[ba][ia][ib]AW[ha][hb];B[ab];W[ic];PL[W]"
+    mu_check(asks("(;SZ[9]" FIGHT ")", "\"komi\":7.5,"));
+    mu_check(asks("(;SZ[9]RU[Korean]KM[0]" FIGHT ")", "\"komi\":1.0,"));
+    mu_check(asks("(;SZ[9]RU[Chinese]KM[7.5]" FIGHT ")", "\"komi\":7.5,")); // captures don't count
 
     const char* komi[][2] = {
         { "7.5", "7.5" }, { "7.500000", "7.5" }, { "0", "0.0" }, { "-5.5", "-5.5" }, { "7", "7.0" },

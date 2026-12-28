@@ -89,13 +89,18 @@ char* moku_analysis_question(const moku_node* node, int id) {
     }
 
     const moku_board* b = &base->board;
+    const char* rules = find_rules(root);
+    double komi = find_komi(root);
+    if (strcmp(rules, "japanese") == 0 || strcmp(rules, "korean") == 0) {
+        komi += b->captures[MOKU_WHITE] - b->captures[MOKU_BLACK]; // earlier captures count here, and are not in the stones
+    }
     char* text = malloc(QUESTION_LENGTH + MOVE_LENGTH * ((size_t)(b->n * b->n) + n_moves));
     if (text == NULL) {
         return NULL;
     }
     char* out = text;
     out += sprintf(out, "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
-        find_rules(root), find_komi(root), b->n, b->n);
+        rules, komi, b->n, b->n);
     out += sprintf(out, "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", VISITS);
     out += sprintf(out, "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
     bool stones = false;
