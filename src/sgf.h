@@ -27,4 +27,12 @@ void moku_sgf_write(const moku_tree* t, FILE* file);
 // moku_sgf_write to a new file at path, replacing what was there; returns false when the file cannot be written
 bool moku_sgf_save(const moku_tree* t, const char* path);
 
+// copies the text of a property, such as a comment, to out without its escapes, cut short when size bytes can't hold
+// it; returns the length of the whole text
+size_t moku_sgf_text(char* out, size_t size, const char* value);
+
+// makes text the only value of node's property id, or removes the property when text is empty; id must stay valid as
+// long as t does; returns false and changes nothing when out of memory
+bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char* text);
+
 #endif

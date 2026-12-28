@@ -26,8 +26,7 @@ static char* write_move(char* out, const moku_board* b, int color, int p) {
     return out + MOVE_LENGTH;
 }
 
-// katago's name for the rules in the file
-static const char* find_rules(const moku_node* root) {
+const char* moku_analysis_rules(const moku_node* root) {
     static const char* const names[][2] = {
         { "ch", "chinese" }, { "cn", "chinese" }, { "goe", "chinese" }, { "ing", "chinese" }, { "ko", "korean" },
         { "aga", "aga" }, { "new", "new-zealand" }, { "nz", "new-zealand" }, { "tromp", "tromp-taylor" }
@@ -48,8 +47,7 @@ static const char* find_rules(const moku_node* root) {
     return "japanese";
 }
 
-// komi in the file; katago only takes whole and half points
-static double find_komi(const moku_node* root) {
+double moku_analysis_komi(const moku_node* root) {
     const moku_prop* prop = moku_tree_prop(root, "KM");
     char* end = NULL;
     double komi = (prop != NULL) ? strtod(prop->values->text, &end) : 0.0;
@@ -89,8 +87,8 @@ char* moku_analysis_question(const moku_node* node, int id) {
     }
 
     const moku_board* b = &base->board;
-    const char* rules = find_rules(root);
-    double komi = find_komi(root);
+    const char* rules = moku_analysis_rules(root);
+    double komi = moku_analysis_komi(root);
     if (strcmp(rules, "japanese") == 0 || strcmp(rules, "korean") == 0) {
         komi += b->captures[MOKU_WHITE] - b->captures[MOKU_BLACK]; // earlier captures count here, and are not in the stones
     }
@@ -202,21 +200,21 @@ static bool read_answer(moku_analysis* out, const moku_board* b, const cJSON* an
     bool black = b->to_move == MOKU_BLACK;
     cJSON_ArrayForEach(item, moves) {
         moku_suggestion* move = &out->moves[out->n_moves];
-        float lead;
         float move_visits;
         if (!read_point(cJSON_GetObjectItemCaseSensitive(item, "move"), b, &move->point)
             || !read_number(cJSON_GetObjectItemCaseSensitive(item, "winrate"), 0.0, 1.0, &move->winrate)
-            || !read_number(cJSON_GetObjectItemCaseSensitive(item, "scoreLead"), -1000.0, 1000.0, &lead)
+            || !read_number(cJSON_GetObjectItemCaseSensitive(item, "scoreLead"), -1000.0, 1000.0, &move->lead)
             || !read_number(cJSON_GetObjectItemCaseSensitive(item, "visits"), 0.0, 1e9, &move_visits)) {
             return false;
         }
         if (out->n_moves == 0) {
-            best = lead;
+            best = move->lead;
         }
         else if (move_visits * 100.0f < visits) {
             continue; // too little thought to be worth showing
         }
-        move->lost = fmaxf(black ? best - lead : lead - best, 0.0f);
+        move->visits = (int)move_visits;
+        move->lost = fmaxf(black ? best - move->lead : move->lead - best, 0.0f);
         if (!black) {
             move->winrate = 1.0f - move->winrate;
         }

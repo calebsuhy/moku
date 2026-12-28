@@ -20,8 +20,8 @@ TEST_LDLIBS := -lm
 
 # files
 SRCS := $(wildcard src/*.c)
-OBJS := $(patsubst src/%.c,build/%.o,$(SRCS)) build/cJSON.o
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis
+OBJS := $(patsubst src/%.c,build/%.o,$(SRCS)) build/cJSON.o build/raygui.o
+TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis build/test_layout build/test_edit
 TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
@@ -38,10 +38,10 @@ build/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# macs warn about sprintf, which cJSON uses
+# -w because warnings in someone else's code are not ours to fix
 build/%.o: third_party/%.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -Wno-deprecated-declarations -c $< -o $@
+	$(CC) $(CFLAGS) -w -c $< -o $@
 
 # runs every test program; stops at the first one that fails
 test: $(TESTS)
@@ -61,6 +61,9 @@ build/test_sgf: build/test/tree.o build/test/board.o build/test/arena.o
 # analysis talks to the engine about a tree
 build/test_analysis: build/test/sgf.o build/test/engine.o build/test/tree.o build/test/board.o build/test/arena.o build/test/grid.o build/test/cJSON.o
 
+# the layout tests read their trees from sgf text
+build/test_layout: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o
+
 # sanitized copies of the sources the tests need, kept apart from the program's objects
 build/test/%.o: src/%.c
 	@mkdir -p $(@D)
@@ -68,7 +71,7 @@ build/test/%.o: src/%.c
 
 build/test/%.o: third_party/%.c
 	@mkdir -p $(@D)
-	$(CC) $(TEST_CFLAGS) -Wno-deprecated-declarations -c $< -o $@
+	$(CC) $(TEST_CFLAGS) -w -c $< -o $@
 
 build/test/%.o: tests/%.c
 	@mkdir -p $(@D)

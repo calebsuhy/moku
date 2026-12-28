@@ -14,7 +14,9 @@
 // a move katago looked at
 typedef struct moku_suggestion {
     int point;               // MOKU_NO_POINT for a pass
+    int visits;
     float winrate;           // chance that the side to move wins, 0 to 1
+    float lead;              // points black is ahead by after it
     float lost;              // points worse than the best move, never below 0
     int n_line;
     int line[MOKU_LINE_MAX]; // how play is expected to go, starting with this move
@@ -47,6 +49,12 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
 
 // stops working on the current position; call before its tree is freed
 void moku_analyst_drop(moku_analyst* a, moku_engine* e);
+
+// katago's name for the rules in the file, or "japanese"
+const char* moku_analysis_rules(const moku_node* root);
+
+// komi in the file, rounded to the half points katago takes, or 6.5
+double moku_analysis_komi(const moku_node* root);
 
 // the question for katago about node, which the caller frees, or NULL when out of memory
 char* moku_analysis_question(const moku_node* node, int id);

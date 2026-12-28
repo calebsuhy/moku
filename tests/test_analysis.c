@@ -162,6 +162,7 @@ static int test_read(void) {
     mu_check(a.moves[0].line[2] == moku_board_point(&b, 2, 0));
     mu_check(a.moves[1].point == moku_board_point(&b, 0, 2) && near(a.moves[1].lost, 3.5f));
     mu_check(near(a.moves[1].winrate, 0.4f));
+    mu_check(a.moves[1].visits == 5 && near(a.moves[1].lead, -1.0f));
 
     // the same numbers for white, whose best move would be the other one
     b.to_move = MOKU_WHITE;

@@ -43,6 +43,7 @@ typedef struct moku_tree {
     moku_arena arena;  // owns every node
     moku_node* root;
     moku_node* cursor; // the current node; never NULL after moku_tree_init succeeds
+    int n_nodes;
 } moku_tree;
 
 // new tree holding only an empty n x n board, with the cursor on it; t must be uninitialized, or freed with

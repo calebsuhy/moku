@@ -442,3 +442,65 @@ bool moku_sgf_save(const moku_tree* t, const char* path) {
 
     return ok;
 }
+
+size_t moku_sgf_text(char* out, size_t size, const char* value) {
+    size_t length = 0;
+    const char* p = value;
+    while (*p != '\0') {
+        bool escaped = *p == '\\' && p[1] != '\0';
+        if (escaped) {
+            p++;
+        }
+        char c = *p++;
+        if (c == '\n' || c == '\r') {
+            if ((*p == '\n' || *p == '\r') && *p != c) {
+                p++; // some files use two characters for a line break
+            }
+            if (escaped) {
+                continue; // only there to keep the lines of the file short
+            }
+            c = '\n';
+        }
+        else if (isspace((unsigned char)c)) {
+            c = ' ';
+        }
+        if (length + 1 < size) {
+            out[length] = c;
+        }
+        length++;
+    }
+    if (size > 0) {
+        out[(length < size) ? length : size - 1] = '\0';
+    }
+
+    return length;
+}
+
+bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char* text) {
+    moku_prop** link = &node->props;
+    while (*link != NULL && strcmp((*link)->id, id) != 0) {
+        link = &(*link)->next;
+    }
+    if (text[0] == '\0') {
+        if (*link != NULL) *link = (*link)->next;
+        return true;
+    }
+
+    // the old value stays in the arena until the game is closed
+    char* escaped = moku_arena_push(&t->arena, 2 * strlen(text) + 1);
+    moku_value* value = moku_arena_push(&t->arena, sizeof(*value));
+    moku_prop* prop = (*link != NULL) ? *link : moku_arena_push(&t->arena, sizeof(*prop));
+    if (escaped == NULL || value == NULL || prop == NULL) {
+        return false;
+    }
+    value->text = escaped;
+    for (const char* p = text; *p != '\0'; p++) {
+        if (*p == ']' || *p == '\\') *escaped++ = '\\';
+        *escaped++ = *p;
+    }
+    prop->id = id;
+    prop->values = value;
+    *link = prop;
+
+    return true;
+}

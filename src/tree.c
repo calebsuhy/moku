@@ -41,6 +41,7 @@ bool moku_tree_init(moku_tree* t, int n) {
 
     t->root = root;
     t->cursor = root; 
+    t->n_nodes = 1;
 
     return true;
 }
@@ -192,6 +193,7 @@ bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* afte
 
     parent->last_child = child;
     t->cursor = child;
+    t->n_nodes++;
 
     return true;
 }

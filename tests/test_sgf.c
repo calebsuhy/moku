@@ -232,6 +232,41 @@ static int test_shared_node(void) {
     mu_end();
 }
 
+// reading and changing the text of a property
+static int test_text(void) {
+    mu_start();
+    const char* cases[][2] = {
+        { "", "" }, { "plain", "plain" }, { "a\\]b\\\\c\\:d", "a]b\\c:d" }, { "one\ntwo", "one\ntwo" },
+        { "one\r\ntwo\rthree\n\nfour", "one\ntwo\nthree\n\nfour" }, { "long\\\nline\\\r\nhere", "longlinehere" },
+        { "tab\there", "tab here" }, { "end\\", "end\\" }
+    };
+    char out[64];
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        mu_check(moku_sgf_text(out, sizeof out, cases[i][0]) == strlen(cases[i][1]));
+        mu_check_strings_equal(out, cases[i][1]);
+    }
+    mu_check(moku_sgf_text(out, 4, "abcdef") == 6 && strcmp(out, "abc") == 0);
+    mu_check(moku_sgf_text(out, 7, "abcdef") == 6 && strcmp(out, "abcdef") == 0);
+    mu_check(moku_sgf_text(out, 1, "abc") == 3 && out[0] == '\0');
+
+    moku_tree t;
+    mu_check(parse(&t, "(;SZ[9]C[old]PB[me];B[aa])"));
+    mu_check(moku_sgf_set_text(&t, t.root, "C", "a]b\\\n[c]"));
+    mu_check_strings_equal(value(t.root, "C"), "a\\]b\\\\\n[c\\]");
+    moku_sgf_text(out, sizeof out, value(t.root, "C"));
+    mu_check_strings_equal(out, "a]b\\\n[c]");
+    mu_check_strings_equal(value(t.root, "PB"), "me"); // still there, after the changed one
+    mu_check(round_trips(&t));
+
+    mu_check(moku_sgf_set_text(&t, t.root->first_child, "C", "new")); // a node without any properties
+    mu_check_strings_equal(value(t.root->first_child, "C"), "new");
+    mu_check(moku_sgf_set_text(&t, t.root, "C", "") && moku_tree_prop(t.root, "C") == NULL);
+    mu_check(moku_sgf_set_text(&t, t.root, "C", "") && moku_tree_prop(t.root, "PB") != NULL);
+    mu_check(round_trips(&t));
+    moku_tree_free(&t);
+    mu_end();
+}
+
 // files that bend the rules
 static int test_lenient(void) {
     mu_start();
@@ -465,6 +500,7 @@ int main(int argc, char** argv) {
     failed += mu_run(test_variations);
     failed += mu_run(test_setup);
     failed += mu_run(test_shared_node);
+    failed += mu_run(test_text);
     failed += mu_run(test_lenient);
     failed += mu_run(test_errors);
     failed += mu_run(test_size);
