@@ -339,3 +339,18 @@ void moku_render_score(const moku_grid* g, const moku_score* s) {
         if (s->owner[p] != MOKU_EMPTY) draw_square(g, p, g->cell * 0.3f, (s->owner[p] == MOKU_BLACK) ? BLACK : WHITE);
     }
 }
+
+void moku_render_pass(const moku_grid* g, int color) {
+    // in the wood past the last line, which the labels leave free there
+    float span = (float)(g->n - 1) * g->cell;
+    float size = fmaxf(span * label_frac, label_min);
+    float space = size * pad_frac;
+    size = space * 0.45f;
+    const char* text = (color == MOKU_BLACK) ? "Black passed" : "White passed";
+    float width = MeasureTextEx(label_font, text, size, 0.0f).x;
+    Vector2 center = { g->x0 + span / 2.0f, g->y0 + span + space * 0.58f };
+    Rectangle badge = { center.x - width / 2.0f - size * 0.8f, center.y - size * 0.75f, width + size * 1.6f, size * 1.5f };
+    DrawRectangleRounded(badge, 1.0f, 12, (color == MOKU_BLACK) ? BLACK : RAYWHITE);
+    DrawRectangleRoundedLinesEx(badge, 1.0f, 12, 2.0f, BLACK); // so a white one stands out from white stones
+    DrawTextEx(label_font, text, (Vector2){ center.x - width / 2.0f, center.y - size / 2.0f }, size, 0.0f, (color == MOKU_BLACK) ? RAYWHITE : BLACK);
+}

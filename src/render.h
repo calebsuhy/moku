@@ -33,6 +33,9 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point)
 // draws the stones with the dead ones see-through, and a small square on each point that is someone's
 void moku_render_score(const moku_grid* g, const moku_score* s);
 
+// says under the grid that color passed
+void moku_render_pass(const moku_grid* g, int color);
+
 // draws a see-through stone of color at p, previewing a move
 void moku_render_ghost(const moku_grid* g, int p, int color);
 

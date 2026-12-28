@@ -55,8 +55,9 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
     snprintf(full, sizeof(full), "%s%s%s", name, ranked ? " " : "", ranked ? rank : "");
     float x = r.x + 34.0f;
     moku_ui_text(full, x, r.y, r.width - 34.0f, MOKU_BODY, MOKU_TEXT);
+    bool passed = t->cursor->color == color && t->cursor->point == MOKU_NO_POINT;
     const char* info = TextFormat("%d capture%s%s", b->captures[color], (b->captures[color] == 1) ? "" : "s",
-        to_play ? ", to play" : "");
+        to_play ? ", to play" : passed ? ", passed" : "");
     moku_ui_text(info, x, r.y + 19.0f, r.width - 34.0f, MOKU_SMALL, MOKU_MUTED);
 }
 
@@ -205,6 +206,12 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
             const moku_node* node = l->nodes[chain->start + c - chain->col];
             Vector2 center = { origin.x + (float)c * node_size, y };
             if (node == t->cursor) DrawCircleV(center, 9.5f, MOKU_ACCENT);
+            if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
+                // a pass is a small square, since there is no stone
+                DrawRectangleV((Vector2){ center.x - 5.0f, center.y - 5.0f }, (Vector2){ 10.0f, 10.0f }, MOKU_MUTED);
+                DrawRectangleV((Vector2){ center.x - 4.0f, center.y - 4.0f }, (Vector2){ 8.0f, 8.0f }, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
+                continue;
+            }
             DrawCircleV(center, (node->color == MOKU_EMPTY) ? 4.0f : 7.0f, MOKU_MUTED);
             if (node->color != MOKU_EMPTY) DrawCircleV(center, 6.0f, (node->color == MOKU_BLACK) ? BLACK : RAYWHITE);
         }

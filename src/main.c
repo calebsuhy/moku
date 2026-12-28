@@ -298,6 +298,7 @@ static void draw_board(const app* m, const moku_analysis* a) {
     int last = node->point; // its ring gives way to a mark on the same stone
     if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
     moku_render_stones(&m->grid, b, last);
+    if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) moku_render_pass(&m->grid, node->color);
     if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
     if (hints != NULL && hints->n_moves > 0 && m->play.look != MOKU_LOOK_NONE) {
         moku_render_line(&m->grid, &hints->moves[0], b->to_move);
