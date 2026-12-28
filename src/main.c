@@ -225,6 +225,7 @@ int main(int argc, char** argv) {
         snprintf(status, sizeof(status), "%s", katago_status(&engine, &analyst, t.cursor, panel_w > 0));
         if (panel_w > 0) {
             Rectangle area = { (float)w, 0.0f, (float)panel_w, (float)GetScreenHeight() };
+            panel.waiting = analyst.on && engine.state == MOKU_ENGINE_READY && !analyst.refused;
             moku_panel_draw(&panel, area, &t, a, status, can_play ? p : MOKU_NO_POINT);
         }
         else {

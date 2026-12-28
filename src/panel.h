@@ -17,6 +17,9 @@ typedef struct moku_panel {
     bool territory;
     bool coordinates;
 
+    bool waiting;     // whether katago is about to say something about this position; set before drawing
+    float winrate;    // the last one shown, or -1
+
     int hovered;      // row of the suggestions under the mouse, or -1
 
     moku_layout layout;

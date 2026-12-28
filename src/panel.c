@@ -99,6 +99,7 @@ void moku_panel_init(moku_panel* p) {
     p->line = true;
     p->coordinates = true;
     p->hovered = -1;
+    p->winrate = -1.0f;
 
     GuiSetFont(moku_render_font());
     GuiSetStyle(DEFAULT, TEXT_SIZE, (int)body);
@@ -160,7 +161,7 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
 }
 
 // players, who is winning, and where in the game this is
-static void draw_info(Rectangle r, const moku_tree* t, const moku_analysis* a) {
+static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku_analysis* a) {
     draw_card(r);
     float width = r.width - 2.0f * pad;
     float x = r.x + pad;
@@ -170,9 +171,13 @@ static void draw_info(Rectangle r, const moku_tree* t, const moku_analysis* a) {
 
     y += 46.0f;
     DrawRectangleRec((Rectangle){ x, y, width, 20.0f }, inset_color);
+    if (a != NULL) p->winrate = a->winrate;
+    if (a != NULL || (p->waiting && p->winrate >= 0.0f)) {
+        // without its numbers, the last bar stays up until katago answers, so it doesn't blink on every step
+        DrawRectangleRec((Rectangle){ x, y, width * p->winrate, 20.0f }, BLACK);
+        DrawRectangleRec((Rectangle){ x + width * p->winrate, y, width * (1.0f - p->winrate), 20.0f }, RAYWHITE);
+    }
     if (a != NULL) {
-        DrawRectangleRec((Rectangle){ x, y, width * a->winrate, 20.0f }, BLACK);
-        DrawRectangleRec((Rectangle){ x + width * a->winrate, y, width * (1.0f - a->winrate), 20.0f }, RAYWHITE);
         // each number goes on its own color, unless there is no room for it there
         if (a->winrate > 0.2f) draw_text(TextFormat("B %.1f%%", a->winrate * 100.0f), x + 8.0f, y + 3.0f, width, small, RAYWHITE);
         if (a->winrate < 0.8f) draw_text_right(TextFormat("%.1f%% W", (1.0f - a->winrate) * 100.0f), x + width - 8.0f, y + 3.0f, small, BLACK);
@@ -236,6 +241,11 @@ static void draw_table(moku_panel* p, Rectangle r, const moku_board* b, const mo
     }
 }
 
+// the scroll closest to the old one that keeps the point at at least margin away from both ends of the view
+static float follow(float scroll, float at, float view, float margin) {
+    return fmaxf(fminf(scroll, view - margin - at), margin - at);
+}
+
 // the variation tree; a click on a move goes there
 static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
     bool grew = p->layout.n_nodes != t->n_nodes;
@@ -244,21 +254,18 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
     }
     const moku_layout* l = &p->layout;
     Rectangle content = { 0.0f, 0.0f, (float)(l->n_cols + 1) * node_size, (float)(l->n_rows + 1) * node_size };
-    Rectangle view;
-    p->scroll.x += GetMouseWheelMoveV().x * node_size * (float)CheckCollisionPointRec(GetMousePosition(), r);
-    GuiScrollPanel(r, NULL, content, &p->scroll, &view);
 
-    // keep the current move in view after a step
+    // keep the current move in view after a step; before the scroll panel, which limits the scroll to the content
     int col;
     int row;
     if ((grew || p->followed != t->cursor) && moku_layout_find(l, t->cursor, &col, &row)) {
         p->followed = t->cursor;
-        float x = (float)col * node_size;
-        float y = (float)row * node_size;
-        p->scroll.x = fminf(fmaxf(p->scroll.x, r.width - 4.0f * node_size - x), 2.0f * node_size - x);
-        p->scroll.y = fminf(fmaxf(p->scroll.y, r.height - 2.5f * node_size - y), -y);
-        p->scroll = (Vector2){ fminf(p->scroll.x, 0.0f), fminf(p->scroll.y, 0.0f) };
+        p->scroll.x = follow(p->scroll.x, (float)(col + 1) * node_size, r.width, 4.0f * node_size);
+        p->scroll.y = follow(p->scroll.y, (float)(row + 1) * node_size, r.height, 1.5f * node_size);
     }
+    Rectangle view;
+    p->scroll.x += GetMouseWheelMoveV().x * node_size * (float)CheckCollisionPointRec(GetMousePosition(), r);
+    GuiScrollPanel(r, NULL, content, &p->scroll, &view);
 
     Vector2 origin = { r.x + p->scroll.x + node_size, r.y + p->scroll.y + node_size };
     Vector2 mouse = GetMousePosition();
@@ -322,6 +329,7 @@ void moku_panel_reset(moku_panel* p) {
     moku_layout_free(&p->layout);
     p->node = NULL;
     p->followed = NULL;
+    p->winrate = -1.0f;
     p->typing = false;
     p->edit.changed = false;
 }
@@ -510,7 +518,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     float x = area.x + gap;
     float y = area.y + gap;
     float width = area.width - 2.0f * gap;
-    draw_info((Rectangle){ x, y, width, 116.0f }, t, a);
+    draw_info(p, (Rectangle){ x, y, width, 116.0f }, t, a);
     y += 116.0f + gap;
 
     // what to show on the board
