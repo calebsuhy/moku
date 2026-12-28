@@ -1,8 +1,8 @@
 #include "analysis.h"
 #include "grid.h"
+#include "rules.h"
 #include "../third_party/cJSON.h"
 
-#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,47 +25,6 @@ static char* write_move(char* out, const moku_board* b, int color, int p) {
     return out + MOVE_LENGTH;
 }
 
-const char* moku_analysis_rules(const moku_node* root) {
-    static const char* const names[][2] = {
-        { "ch", "chinese" }, { "cn", "chinese" }, { "goe", "chinese" }, { "ing", "chinese" }, { "ko", "korean" },
-        { "aga", "aga" }, { "new", "new-zealand" }, { "nz", "new-zealand" }, { "tromp", "tromp-taylor" }
-    };
-    const moku_prop* prop = moku_tree_prop(root, "RU");
-    for (size_t i = 0; prop != NULL && i < sizeof(names) / sizeof(names[0]); i++) {
-        const char* start = names[i][0];
-        const char* text = prop->values->text;
-        while (*start != '\0' && tolower((unsigned char)*text) == *start) {
-            start++;
-            text++;
-        }
-        if (*start == '\0') {
-            return names[i][1];
-        }
-    }
-
-    return "japanese";
-}
-
-double moku_analysis_komi(const moku_node* root) {
-    const moku_prop* prop = moku_tree_prop(root, "KM");
-    char* end = NULL;
-    double komi = (prop != NULL) ? strtod(prop->values->text, &end) : 0.0;
-    if (prop == NULL || end == prop->values->text) {
-        return 6.5;
-    }
-    if (fabs(komi) >= 100.0) {
-        komi /= 100.0; // some servers write 6.5 as 650
-    }
-    if (!(fabs(komi) <= 150.0)) {
-        return 6.5; // written this way round, it catches nan too
-    }
-    if (fabs(fmod(komi, 0.5)) == 0.25) {
-        komi *= 2.0; // 3.75 is how some chinese files write 7.5
-    }
-
-    return round(komi * 2.0) / 2.0;
-}
-
 char* moku_analysis_question(const moku_node* node, int id, int visits) {
     // go back to the last position that was set up instead of played, counting the moves since
     const moku_node* base = node;
@@ -86,9 +45,9 @@ char* moku_analysis_question(const moku_node* node, int id, int visits) {
     }
 
     const moku_board* b = &base->board;
-    const char* rules = moku_analysis_rules(root);
-    double komi = moku_analysis_komi(root);
-    if (strcmp(rules, "japanese") == 0 || strcmp(rules, "korean") == 0) {
+    const moku_rule_set* rules = &moku_rules[moku_rules_find(root)];
+    double komi = moku_rules_komi(root);
+    if (rules->captures) {
         komi += b->captures[MOKU_WHITE] - b->captures[MOKU_BLACK]; // earlier captures count here, and are not in the stones
     }
     size_t size = QUESTION_LENGTH + MOVE_LENGTH * ((size_t)(b->n * b->n) + n_moves);
@@ -99,7 +58,7 @@ char* moku_analysis_question(const moku_node* node, int id, int visits) {
     char* out = text;
     char* end = text + size;
     out += snprintf(out, (size_t)(end - out), "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
-        rules, komi, b->n, b->n);
+        rules->katago, komi, b->n, b->n);
     out += snprintf(out, (size_t)(end - out), "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", visits);
     out += snprintf(out, (size_t)(end - out), "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
     bool stones = false;

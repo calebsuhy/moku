@@ -33,6 +33,10 @@ bool moku_ui_command_held(void) {
         || IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
 }
 
+bool moku_ui_key(int key) {
+    return IsKeyPressed(key) || IsKeyPressedRepeat(key);
+}
+
 float moku_ui_char_width(int c) {
     static float widths[0x500]; // found once each, since looking one up in the font is slow
     if (c == '\n') {

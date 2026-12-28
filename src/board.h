@@ -41,9 +41,6 @@ int moku_board_group(const moku_board* b, int p, int stones[static MOKU_BOARD_CE
 // unchanged when p is off the board, occupied, the ko point, or suicide
 bool moku_board_play(moku_board* b, int color, int p);
 
-// whether moku_board_play would accept the move, without changing b
-bool moku_board_legal(const moku_board* b, int color, int p);
-
 // the side to move passes: clears the ko point and gives the move to the opponent
 void moku_board_pass(moku_board* b);
 

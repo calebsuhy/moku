@@ -7,8 +7,6 @@
 #include "dialog.h"
 #include "tree.h"
 
-#define MOKU_N_RULES 6
-
 // what to draw on the board
 typedef struct moku_view {
     bool suggestions;
@@ -31,9 +29,6 @@ typedef struct moku_settings {
 
     moku_view view;
 } moku_settings;
-
-// names of the rules, as they go in game files
-extern const char* const moku_rules[MOKU_N_RULES];
 
 // the settings of someone who never changed any
 moku_settings moku_settings_default(void);

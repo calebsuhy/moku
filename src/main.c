@@ -14,82 +14,75 @@
 #include <stdio.h>
 #include <string.h>
 
-// true on the press and again on each repeat while the key is held
-static bool key_step(int key) {
-    return IsKeyPressed(key) || IsKeyPressedRepeat(key);
+// everything the program holds on to
+typedef struct app {
+    moku_tree tree;
+    moku_files files;
+    moku_panel panel;
+    moku_settings_window window;
+    moku_info_window info;
+
+    moku_engine_paths given; // from the command line
+    moku_engine engine;
+    moku_analyst analyst;
+
+    moku_settings settings;
+    moku_settings saved;     // as they were when they were last written
+    char settings_path[MOKU_PATH_MAX];
+    bool remember;           // whether settings_path could be found
+
+    int seen_messages;
+    double message_until;    // when the last message goes away
+
+    // this frame
+    bool blocked;            // whether a window is in front
+    moku_menu_item item;     // what was asked for
+    int panel_w;             // 0 when there is no room for the panel
+    moku_grid grid;
+    int p;                   // the point under the mouse, or MOKU_NO_POINT
+    bool tool;               // whether a click there uses a tool
+    bool can_play;           // or plays a stone
+} app;
+
+// starts katago with the files from the command line, or else the settings, or else where the engine looks itself
+static void start_engine(app* m) {
+    moku_engine_paths paths = m->given;
+    if (paths.katago == NULL && m->settings.katago[0] != '\0') paths.katago = m->settings.katago;
+    if (paths.model == NULL && m->settings.model[0] != '\0') paths.model = m->settings.model;
+    if (paths.config == NULL && m->settings.config[0] != '\0') paths.config = m->settings.config;
+    moku_engine_start(&m->engine, &paths);
 }
 
 // what katago is doing; brief leaves out what the panel shows elsewhere
-static const char* katago_status(const moku_engine* e, const moku_analyst* a, const moku_node* node, bool brief) {
+static const char* katago_status(const app* m, bool brief) {
     static const char* const states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
-    if (e->state != MOKU_ENGINE_READY) {
-        return states[e->state];
-    }
-    if (!a->on) {
-        return "paused";
-    }
-    if (a->refused && a->node == node) {
-        return "can't analyze this position";
-    }
-    if (node->analysis == NULL) {
-        return "thinking";
-    }
+    const moku_analysis* n = m->tree.cursor->analysis;
+    if (m->engine.state != MOKU_ENGINE_READY) return states[m->engine.state];
+    if (!m->analyst.on) return "paused";
+    if (m->analyst.refused && m->analyst.node == m->tree.cursor) return "can't analyze this position";
+    if (n == NULL) return "thinking";
+    if (brief) return TextFormat("%d visits%s", n->visits, n->done ? "" : ", thinking");
 
-    const moku_analysis* n = node->analysis;
-    if (brief) {
-        return TextFormat("%d visits%s", n->visits, n->done ? "" : ", thinking");
-    }
     bool pass = n->n_moves > 0 && n->moves[0].point == MOKU_NO_POINT;
     return TextFormat("B %.1f%%, %c+%.1f, %d visits%s", n->winrate * 100.0f, (n->lead >= 0.0f) ? 'B' : 'W',
         fabsf(n->lead), n->visits, pass ? ", pass is best" : "");
 }
 
-// where katago is: from the command line if given there, or else from the settings
-static moku_engine_paths find_paths(const moku_engine_paths* given, const moku_settings* s) {
-    moku_engine_paths paths = *given; // NULL makes the engine look for the file itself
-    if (paths.katago == NULL && s->katago[0] != '\0') paths.katago = s->katago;
-    if (paths.model == NULL && s->model[0] != '\0') paths.model = s->model;
-    if (paths.config == NULL && s->config[0] != '\0') paths.config = s->config;
-
-    return paths;
-}
-
-int main(int argc, char** argv) {
-    const char* file = NULL; // the game given on the command line
-    moku_engine_paths given = { 0 };
+// reads the command line; false when it makes no sense
+static bool read_arguments(app* m, int argc, char** argv, const char** file) {
     for (int i = 1; i < argc; i++) {
         bool more = i + 1 < argc;
-        if (more && strcmp(argv[i], "--katago") == 0) given.katago = argv[++i];
-        else if (more && strcmp(argv[i], "--model") == 0) given.model = argv[++i];
-        else if (more && strcmp(argv[i], "--config") == 0) given.config = argv[++i];
-        else if (strncmp(argv[i], "--", 2) != 0) file = argv[i];
-        else {
-            fprintf(stderr, "usage: moku [--katago path] [--model path] [--config path] [game.sgf]\n");
-            return 1;
-        }
+        if (more && strcmp(argv[i], "--katago") == 0) m->given.katago = argv[++i];
+        else if (more && strcmp(argv[i], "--model") == 0) m->given.model = argv[++i];
+        else if (more && strcmp(argv[i], "--config") == 0) m->given.config = argv[++i];
+        else if (strncmp(argv[i], "--", 2) != 0) *file = argv[i];
+        else return false;
     }
 
-    // static since they are large
-    static moku_settings settings;
-    static moku_settings saved; // as they were when they were last written
-    static moku_files files;
-    static moku_settings_window window;
-    static moku_info_window info;
-    static moku_panel panel;
-    static char settings_path[MOKU_PATH_MAX];
-    bool remember = moku_settings_path(settings_path);
-    settings = moku_settings_default();
-    if (remember && !moku_settings_load(&settings, settings_path)) {
-        TraceLog(LOG_WARNING, "MOKU: %s is damaged, so the settings are back to their defaults", settings_path);
-    }
-    saved = settings;
+    return true;
+}
 
-    moku_tree t;
-    if (!moku_settings_new_game(&settings, &t)) {
-        return 1; // nothing else is open yet
-    }
-    if (file != NULL) moku_files_open(&files, &t, file);
-
+static void open_window(void) {
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
 // retina screens need the high-dpi flag
 #ifdef __APPLE__
@@ -102,222 +95,259 @@ int main(int argc, char** argv) {
     SetTargetFPS(60);
     moku_render_init();
     moku_ui_init();
-    moku_panel_init(&panel);
+}
 
-    moku_engine engine = { 0 };
-    moku_engine_paths paths = find_paths(&given, &settings);
-    moku_engine_start(&engine, &paths);
-    moku_analyst analyst = { .on = true };
-    int seen_messages = 0;
-    double message_until = 0.0; // when the last message goes away
+// opening and saving; returns false when it is time to quit
+static bool update_files(app* m) {
+    moku_tree loaded;
+    moku_action action = moku_files_update(&m->files, &m->tree, &m->settings, &loaded);
+    if (action == MOKU_OPEN || action == MOKU_NEW) {
+        // a new game replaces the one on screen here and nowhere else
+        moku_analyst_drop(&m->analyst, &m->engine);
+        moku_panel_reset(&m->panel);
+        moku_tree_free(&m->tree);
+        m->tree = loaded;
+    }
+    if (action != MOKU_NOTHING || m->files.n_messages != m->seen_messages) {
+        SetWindowTitle(TextFormat("%s - moku", moku_files_name(&m->files))); // saving can change it too
+    }
+    if (m->files.n_messages != m->seen_messages) {
+        m->seen_messages = m->files.n_messages;
+        m->message_until = GetTime() + 6.0;
+    }
 
-    while (true) {
-        // files: a new game replaces the one on screen here and nowhere else
-        moku_tree loaded;
-        moku_action action = moku_files_update(&files, &t, &settings, &loaded);
-        if (action == MOKU_QUIT) {
-            break;
-        }
-        if (action != MOKU_NOTHING) {
-            moku_analyst_drop(&analyst, &engine);
-            moku_panel_reset(&panel);
-            moku_tree_free(&t);
-            t = loaded;
-        }
-        moku_menu_update(&window);
-        bool blocked = window.open || info.open || moku_files_busy(&files);
+    return action != MOKU_QUIT;
+}
 
-        // keys, which are letters while a comment is being typed
-        bool typing = panel.typing;
-        moku_menu_item item = MOKU_MENU_NONE;
-        if (!blocked && moku_ui_command_held()) {
-            bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-            if (IsKeyPressed(KEY_N)) item = MOKU_MENU_NEW;
-            if (IsKeyPressed(KEY_O)) item = MOKU_MENU_OPEN;
-            if (IsKeyPressed(KEY_S)) item = shift ? MOKU_MENU_SAVE_AS : MOKU_MENU_SAVE;
-            if (IsKeyPressed(KEY_COMMA)) item = MOKU_MENU_SETTINGS;
-            if (!typing && IsKeyPressed(KEY_Z)) {
-                moku_panel_commit(&panel, &t);
-                if (shift) moku_tree_redo(&t);
-                else moku_tree_undo(&t);
-            }
-        }
-        else if (!blocked && !typing) {
-            if (IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
-            if (IsKeyPressed(KEY_SPACE)) analyst.on = !analyst.on;
-            if (IsKeyPressed(KEY_T)) settings.view.territory = !settings.view.territory;
-            if (IsKeyPressed(KEY_S)) {
-                int n = t.root->board.n;
-                settings.size = (n == 19) ? 9 : (n == 9) ? 13 : 19;
-                item = MOKU_MENU_NEW;
-            }
-            if (key_step(KEY_LEFT)) moku_tree_back(&t);
-            if (key_step(KEY_RIGHT)) moku_tree_forward(&t);
-            if (key_step(KEY_UP)) moku_tree_prev(&t);
-            if (key_step(KEY_DOWN)) moku_tree_next(&t);
-            if (IsKeyPressed(KEY_HOME)) moku_tree_start(&t);
-            if (IsKeyPressed(KEY_END)) moku_tree_end(&t);
-            if (panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
-                moku_panel_commit(&panel, &t);
-                moku_tree_delete(&t);
-            }
-        }
+// keys with ctrl or cmd
+static void read_shortcuts(app* m) {
+    bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+    if (IsKeyPressed(KEY_N)) m->item = MOKU_MENU_NEW;
+    if (IsKeyPressed(KEY_O)) m->item = MOKU_MENU_OPEN;
+    if (IsKeyPressed(KEY_S)) m->item = shift ? MOKU_MENU_SAVE_AS : MOKU_MENU_SAVE;
+    if (IsKeyPressed(KEY_COMMA)) m->item = MOKU_MENU_SETTINGS;
+    if (IsKeyPressed(KEY_Z) && !m->panel.typing) {
+        moku_panel_commit(&m->panel, &m->tree);
+        if (shift) moku_tree_redo(&m->tree);
+        else moku_tree_undo(&m->tree);
+    }
+}
 
-        // katago
-        analyst.visits = settings.visits;
-        moku_engine_poll(&engine);
-        moku_analyst_update(&analyst, &engine, &t, GetTime());
+// the other keys
+static void read_keys(app* m) {
+    moku_tree* t = &m->tree;
+    if (IsKeyPressed(KEY_K)) start_engine(m);
+    if (IsKeyPressed(KEY_SPACE)) m->analyst.on = !m->analyst.on;
+    if (IsKeyPressed(KEY_T)) m->settings.view.territory = !m->settings.view.territory;
+    if (IsKeyPressed(KEY_S)) {
+        int n = t->root->board.n;
+        m->settings.size = (n == 19) ? 9 : (n == 9) ? 13 : 19;
+        m->item = MOKU_MENU_NEW;
+    }
+    if (moku_ui_key(KEY_LEFT)) moku_tree_back(t);
+    if (moku_ui_key(KEY_RIGHT)) moku_tree_forward(t);
+    if (moku_ui_key(KEY_UP)) moku_tree_prev(t);
+    if (moku_ui_key(KEY_DOWN)) moku_tree_next(t);
+    if (IsKeyPressed(KEY_HOME)) moku_tree_start(t);
+    if (IsKeyPressed(KEY_END)) moku_tree_end(t);
+    if (IsKeyPressed(KEY_P) && moku_tree_passes(t) < 2) moku_tree_pass(t);
+    if (m->panel.editing && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
+        moku_panel_commit(&m->panel, t);
+        moku_tree_delete(t);
+    }
+}
 
-        // layout: the bar on top, and the panel on the right, or a status strip when there is no room for it
-        int screen_w = GetScreenWidth();
-        int screen_h = GetScreenHeight();
-        int panel_w = moku_panel_width(screen_w, screen_h - MOKU_MENU_HEIGHT);
-        int bar = MOKU_MENU_HEIGHT + ((panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height()));
-        int w = screen_w - panel_w;
-        int h = screen_h - bar;
-        int side = (w < h) ? w : h;
-        float margin = fmaxf(side * 0.08f, 36.0f);
-        moku_grid g = moku_grid_make(w, h, t.cursor->board.n, margin);
-        g.y0 += bar; // move the board down past the strip
+// finds where things go: the bar on top, and the panel on the right, or a status strip when there is no room for it
+static void lay_out(app* m) {
+    int screen_w = GetScreenWidth();
+    int screen_h = GetScreenHeight();
+    m->panel_w = moku_panel_width(screen_w, screen_h - MOKU_MENU_HEIGHT);
+    if (m->panel_w == 0) m->panel.editing = false; // there is nowhere to see the tools
+    int bar = MOKU_MENU_HEIGHT + ((m->panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height()));
+    int w = screen_w - m->panel_w;
+    int h = screen_h - bar;
+    float margin = fmaxf(((w < h) ? w : h) * 0.08f, 36.0f);
+    m->grid = moku_grid_make(w, h, m->tree.root->board.n, margin);
+    m->grid.y0 += bar; // move the board down past the bar
+}
 
-        // hover; a tool other than playing works on every point
-        if (panel_w == 0) panel.editing = false; // there is nowhere to see the tools
-        bool tool = panel.editing && panel.tool != MOKU_TOOL_MOVE;
-        Vector2 mouse = GetMousePosition();
-        int col = 0;
-        int row = 0;
-        int p = MOKU_NO_POINT;
-        bool can_play = false; // whether a click here would play a stone
-        bool over = moku_tree_passes(&t) >= 2;
-        int to_move = t.cursor->board.to_move;
-        if ((!over || tool) && !blocked && moku_grid_hit(&g, mouse.x, mouse.y, &col, &row)) {
-            p = moku_board_point(&t.cursor->board, col, row);
-            can_play = !tool && moku_tree_can_play(&t, to_move, p);
-        }
+// finds the point under the mouse and does what a click there does
+static void read_mouse(app* m) {
+    moku_tree* t = &m->tree;
+    Vector2 mouse = GetMousePosition();
+    m->tool = m->panel.editing && m->panel.tool != MOKU_TOOL_MOVE; // which works on every point
+    m->can_play = false;
+    m->p = MOKU_NO_POINT;
+    int col;
+    int row;
+    if (m->blocked || (moku_tree_passes(t) >= 2 && !m->tool) || !moku_grid_hit(&m->grid, mouse.x, mouse.y, &col, &row)) {
+        return;
+    }
+    m->p = moku_board_point(&t->cursor->board, col, row);
+    int to_move = t->cursor->board.to_move;
+    m->can_play = !m->tool && moku_tree_can_play(t, to_move, m->p);
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        return;
+    }
+    if (m->tool) {
+        moku_panel_commit(&m->panel, t);
+        moku_panel_use_tool(&m->panel, t, m->p);
+    }
+    else if (m->can_play) {
+        moku_tree_play(t, to_move, m->p);
+        m->can_play = false; // the point is taken now, so no ghost this frame
+    }
+}
 
-        // moves
-        if (tool && p != MOKU_NO_POINT && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            moku_panel_commit(&panel, &t);
-            moku_panel_use_tool(&panel, &t, p);
-        }
-        else if (can_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            moku_tree_play(&t, to_move, p);
-            can_play = false; // the point is taken now, so no ghost this frame
-        }
-        else if (!typing && !blocked && !over && !moku_ui_command_held() && IsKeyPressed(KEY_P)) {
-            moku_tree_pass(&t);
-            can_play = false; // the turn changed, so the hover check is out of date
-        }
+// the board and everything on it; a may be NULL
+static void draw_board(const app* m, const moku_analysis* a) {
+    const moku_node* node = m->tree.cursor;
+    const moku_board* b = &node->board;
+    const moku_view* view = &m->settings.view;
+    const moku_analysis* hints = (moku_tree_passes(&m->tree) >= 2 || m->panel.editing) ? NULL : a;
+    const moku_suggestion* hovered = NULL; // on the board, or in the panel's table in the last frame
+    for (int i = 0; hints != NULL && i < hints->n_moves; i++) {
+        if (i == m->panel.hovered || (m->can_play && hints->moves[i].point == m->p)) hovered = &hints->moves[i];
+    }
+
+    moku_render_board(&m->grid, view->coordinates);
+    if (a != NULL && view->territory) moku_render_territory(&m->grid, b, a);
+    moku_marks marks;
+    moku_marks_read(&marks, node);
+    int last = node->point; // its ring gives way to a mark on the same stone
+    if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
+    moku_render_stones(&m->grid, b, last);
+    if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
+    if (hovered != NULL && view->lines) {
+        moku_render_line(&m->grid, hovered, b->to_move);
+        return;
+    }
+
+    if (!view->suggestions) hints = NULL;
+    if (hints != NULL) moku_render_suggestions(&m->grid, hints);
+    moku_render_variations(&m->grid, node, hints);
+    moku_render_marks(&m->grid, b, &marks);
+    int ghost = m->can_play ? b->to_move : MOKU_EMPTY;
+    if (m->tool && m->p != MOKU_NO_POINT && b->cells[m->p] == MOKU_EMPTY) {
+        ghost = (m->panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : (m->panel.tool == MOKU_TOOL_WHITE) ? MOKU_WHITE : MOKU_EMPTY;
+    }
+    if (ghost != MOKU_EMPTY) moku_render_ghost(&m->grid, m->p, ghost);
+}
+
+// the panel and the bar
+static void draw_controls(app* m, const moku_analysis* a) {
+    float w = (float)GetScreenWidth();
+    char status[96]; // a copy, since raylib reuses the text it formats
+    snprintf(status, sizeof(status), "%s", katago_status(m, m->panel_w > 0));
+    if (m->panel_w > 0) {
+        Rectangle area = { w - (float)m->panel_w, MOKU_MENU_HEIGHT, (float)m->panel_w, (float)(GetScreenHeight() - MOKU_MENU_HEIGHT) };
+        m->panel.waiting = m->analyst.on && m->engine.state == MOKU_ENGINE_READY && !m->analyst.refused;
+        m->panel.blocked = m->blocked;
+        moku_panel_draw(&m->panel, area, &m->tree, a, &m->settings.view, status, m->can_play ? m->p : MOKU_NO_POINT);
+    }
+    else {
+        m->panel.hovered = -1;
+        moku_render_status(&m->tree.cursor->board, moku_tree_depth(&m->tree), moku_tree_passes(&m->tree) >= 2, status, MOKU_MENU_HEIGHT);
+    }
+
+    const char* message = (GetTime() < m->message_until) ? m->files.message : "";
+    bool changed = m->tree.changed || m->panel.edit.changed;
+    moku_menu_item clicked = moku_menu_draw(w, moku_files_name(&m->files), changed, message);
+    if (clicked != MOKU_MENU_NONE) m->item = clicked;
+}
+
+// does what was asked for; after drawing, since a dialog on a mac doesn't return until it is closed
+static void follow_up(app* m) {
+    if (m->item != MOKU_MENU_NONE || WindowShouldClose() || IsFileDropped()) moku_panel_commit(&m->panel, &m->tree);
+    if (m->item == MOKU_MENU_NEW) moku_files_new(&m->files, &m->tree);
+    if (m->item == MOKU_MENU_OPEN) moku_files_open(&m->files, &m->tree, NULL);
+    if (m->item == MOKU_MENU_SAVE) moku_files_save(&m->files, &m->tree, false);
+    if (m->item == MOKU_MENU_SAVE_AS) moku_files_save(&m->files, &m->tree, true);
+    if (m->item == MOKU_MENU_SETTINGS) m->window.open = true;
+    if (m->panel.info) moku_menu_open_info(&m->info, &m->tree);
+    m->panel.info = false;
+    if (WindowShouldClose()) moku_files_quit(&m->files, &m->tree);
+    if (IsFileDropped()) {
+        FilePathList dropped = LoadDroppedFiles();
+        if (!m->blocked) moku_files_open(&m->files, &m->tree, dropped.paths[0]);
+        UnloadDroppedFiles(dropped);
+    }
+}
+
+// writes the settings when something changed them, except while their window is open
+static void keep_settings(app* m) {
+    const moku_settings* s = &m->settings;
+    if (m->window.open || memcmp(s, &m->saved, sizeof(*s)) == 0) {
+        return;
+    }
+    bool moved = strcmp(s->katago, m->saved.katago) != 0 || strcmp(s->model, m->saved.model) != 0 || strcmp(s->config, m->saved.config) != 0;
+    if (m->remember && !moku_settings_save(s, m->settings_path)) {
+        TraceLog(LOG_WARNING, "MOKU: could not save the settings to %s", m->settings_path);
+    }
+    m->saved = *s;
+    if (moved) start_engine(m);
+}
+
+int main(int argc, char** argv) {
+    static app m = { .analyst = { .on = true } }; // static since it is large
+    const char* file = NULL;
+    if (!read_arguments(&m, argc, argv, &file)) {
+        fprintf(stderr, "usage: moku [--katago path] [--model path] [--config path] [game.sgf]\n");
+        return 1;
+    }
+    m.remember = moku_settings_path(m.settings_path);
+    m.settings = moku_settings_default();
+    if (m.remember && !moku_settings_load(&m.settings, m.settings_path)) {
+        TraceLog(LOG_WARNING, "MOKU: %s is damaged, so the settings are back to their defaults", m.settings_path);
+    }
+    m.saved = m.settings;
+    if (!moku_settings_new_game(&m.settings, &m.tree)) {
+        return 1; // nothing else is open yet
+    }
+    if (file != NULL) moku_files_open(&m.files, &m.tree, file);
+
+    open_window();
+    moku_panel_init(&m.panel);
+    start_engine(&m);
+
+    while (update_files(&m)) {
+        moku_menu_update(&m.window);
+        m.blocked = m.window.open || m.info.open || moku_files_busy(&m.files);
+        m.item = MOKU_MENU_NONE;
+        if (!m.blocked && moku_ui_command_held()) read_shortcuts(&m);
+        else if (!m.blocked && !m.panel.typing) read_keys(&m); // they are letters while a comment is being typed
+
+        m.analyst.visits = m.settings.visits;
+        moku_engine_poll(&m.engine);
+        moku_analyst_update(&m.analyst, &m.engine, &m.tree, GetTime());
+
+        lay_out(&m);
+        read_mouse(&m);
 
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);
-        moku_ui_lock(blocked);
-
-        const moku_board* b = &t.cursor->board; // read after the moves, since they move the cursor
-        over = moku_tree_passes(&t) >= 2;
-        const moku_analysis* a = analyst.on ? t.cursor->analysis : NULL;
-        const moku_analysis* hints = (over || panel.editing) ? NULL : a;
-        const moku_suggestion* hovered = NULL;
-        if (hints != NULL && panel.hovered >= 0 && panel.hovered < hints->n_moves) {
-            hovered = &hints->moves[panel.hovered]; // from the last frame
-        }
-        for (int i = 0; can_play && hints != NULL && i < hints->n_moves; i++) {
-            if (hints->moves[i].point == p) hovered = &hints->moves[i];
-        }
-
-        moku_render_board(&g, settings.view.coordinates);
-        if (a != NULL && settings.view.territory) moku_render_territory(&g, b, a);
-        moku_marks marks;
-        moku_marks_read(&marks, t.cursor);
-        int last = t.cursor->point; // its ring gives way to a mark on the same stone
-        if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
-        moku_render_stones(&g, b, last);
-        if (a != NULL && settings.view.territory) moku_render_dead(&g, b, a);
-        if (hovered != NULL && settings.view.lines) {
-            moku_render_line(&g, hovered, b->to_move);
-        }
-        else {
-            if (hints != NULL && settings.view.suggestions) moku_render_suggestions(&g, hints);
-            moku_render_variations(&g, t.cursor, settings.view.suggestions ? hints : NULL);
-            moku_render_marks(&g, b, &marks);
-            if (can_play) moku_render_ghost(&g, col, row, b->to_move);
-            else if (tool && p != MOKU_NO_POINT && panel.tool <= MOKU_TOOL_WHITE && b->cells[p] == MOKU_EMPTY) {
-                moku_render_ghost(&g, col, row, (panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : MOKU_WHITE);
-            }
-        }
-        char status[96]; // a copy, since raylib reuses the text it formats
-        snprintf(status, sizeof(status), "%s", katago_status(&engine, &analyst, t.cursor, panel_w > 0));
-        if (panel_w > 0) {
-            Rectangle area = { (float)w, MOKU_MENU_HEIGHT, (float)panel_w, (float)(screen_h - MOKU_MENU_HEIGHT) };
-            panel.waiting = analyst.on && engine.state == MOKU_ENGINE_READY && !analyst.refused;
-            panel.blocked = blocked;
-            moku_panel_draw(&panel, area, &t, a, &settings.view, status, can_play ? p : MOKU_NO_POINT);
-        }
-        else {
-            panel.hovered = -1;
-            moku_render_status(b, moku_tree_depth(&t), over, status, MOKU_MENU_HEIGHT);
-        }
-
-        // the bar, and the windows in front of everything
-        if (action != MOKU_NOTHING || files.n_messages != seen_messages) {
-            SetWindowTitle(TextFormat("%s - moku", moku_files_name(&files))); // opening and saving can change it
-        }
-        if (files.n_messages != seen_messages) {
-            seen_messages = files.n_messages;
-            message_until = GetTime() + 6.0;
-        }
-        const char* message = (GetTime() < message_until) ? files.message : "";
-        moku_menu_item clicked = moku_menu_draw((float)screen_w, moku_files_name(&files), t.changed || panel.edit.changed, message);
-        if (clicked != MOKU_MENU_NONE) item = clicked;
+        const moku_analysis* a = m.analyst.on ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
+        draw_board(&m, a);
+        moku_ui_lock(m.blocked);
+        draw_controls(&m, a);
         moku_ui_lock(false);
         moku_answer answer;
-        bool answered = files.asking && moku_menu_ask(moku_files_name(&files), &answer);
-        bool closed = window.open && !files.asking && moku_menu_settings(&window, &settings);
-        if (info.open && !files.asking) moku_menu_info(&info, &t);
-
+        bool answered = m.files.asking && moku_menu_ask(moku_files_name(&m.files), &answer);
+        if (m.window.open && !m.files.asking) moku_menu_settings(&m.window, &m.settings);
+        if (m.info.open && !m.files.asking) moku_menu_info(&m.info, &m.tree);
         EndDrawing();
 
-        // what was asked for, after drawing since a dialog on a mac doesn't return until it is closed
-        if (item != MOKU_MENU_NONE || WindowShouldClose()) moku_panel_commit(&panel, &t);
-        if (item == MOKU_MENU_NEW) moku_files_new(&files, &t);
-        if (item == MOKU_MENU_OPEN) moku_files_open(&files, &t, NULL);
-        if (item == MOKU_MENU_SAVE) moku_files_save(&files, &t, false);
-        if (item == MOKU_MENU_SAVE_AS) moku_files_save(&files, &t, true);
-        if (item == MOKU_MENU_SETTINGS) window.open = true;
-        if (panel.info) moku_menu_open_info(&info, &t);
-        panel.info = false;
-        if (answered) moku_files_answer(&files, &t, answer);
-        if (WindowShouldClose()) moku_files_quit(&files, &t);
-        if (IsFileDropped()) {
-            FilePathList dropped = LoadDroppedFiles();
-            if (!blocked) {
-                moku_panel_commit(&panel, &t);
-                moku_files_open(&files, &t, dropped.paths[0]);
-            }
-            UnloadDroppedFiles(dropped);
-        }
-
-        // settings are written when their window closes, or when something outside of it changes them
-        if (closed || (!window.open && (memcmp(&settings.view, &saved.view, sizeof(saved.view)) != 0 || settings.size != saved.size))) {
-            bool moved = strcmp(settings.katago, saved.katago) != 0 || strcmp(settings.model, saved.model) != 0
-                || strcmp(settings.config, saved.config) != 0;
-            if (remember && !moku_settings_save(&settings, settings_path)) {
-                TraceLog(LOG_WARNING, "MOKU: could not save the settings to %s", settings_path);
-            }
-            saved = settings;
-            if (moved) {
-                paths = find_paths(&given, &settings);
-                moku_engine_start(&engine, &paths);
-            }
-        }
+        follow_up(&m);
+        if (answered) moku_files_answer(&m.files, &m.tree, answer);
+        keep_settings(&m);
     }
 
-    if (remember && window.open) moku_settings_save(&settings, settings_path);
-    moku_dialog_stop(&files.dialog);
-    moku_dialog_stop(&window.dialog);
-    moku_engine_stop(&engine);
-    moku_panel_reset(&panel);
-    moku_tree_free(&t);
+    if (m.remember && m.window.open) moku_settings_save(&m.settings, m.settings_path);
+    moku_dialog_stop(&m.files.dialog);
+    moku_dialog_stop(&m.window.dialog);
+    moku_engine_stop(&m.engine);
+    moku_panel_reset(&m.panel);
+    moku_tree_free(&m.tree);
     moku_render_shutdown();
     CloseWindow();
     return 0;

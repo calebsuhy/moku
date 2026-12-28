@@ -169,12 +169,8 @@ void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point)
     }
 }
 
-void moku_render_ghost(const moku_grid* g, int col, int row, int color) {
-    float x = moku_grid_px(g, col);
-    float y = moku_grid_py(g, row);
-    Vector2 center = { x, y };
-    float radius = g->cell * stone_frac;
-    draw_stone(center, radius, color, 0.4f);
+void moku_render_ghost(const moku_grid* g, int p, int color) {
+    draw_stone(point_pos(g, p), g->cell * stone_frac, color, 0.4f);
 }
 
 

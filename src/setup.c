@@ -1,21 +1,11 @@
 #include "setup.h"
+#include "sgf.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static const char* const shape_ids[MOKU_N_MARKS] = { NULL, "TR", "SQ", "CR", "MA" };
-
-// the cell of two letters such as "pd", or MOKU_NO_POINT
-static int read_point(const moku_board* b, const char* text) {
-    int col = text[0] - 'a';
-    int row = (text[0] != '\0') ? text[1] - 'a' : -1;
-    if (col < 0 || col >= b->n || row < 0 || row >= b->n) {
-        return MOKU_NO_POINT;
-    }
-
-    return moku_board_point(b, col, row);
-}
 
 void moku_marks_read(moku_marks* m, const moku_node* node) {
     const moku_board* b = &node->board;
@@ -27,8 +17,8 @@ void moku_marks_read(moku_marks* m, const moku_node* node) {
         const moku_prop* prop = moku_tree_prop(node, shape_ids[shape]);
         for (const moku_value* value = (prop != NULL) ? prop->values : NULL; value != NULL; value = value->next) {
             // one point, or a rectangle such as "aa:cc"
-            int from = read_point(b, value->text);
-            int to = (from != MOKU_NO_POINT && value->text[2] == ':') ? read_point(b, value->text + 3) : from;
+            int from = moku_sgf_point(b, value->text);
+            int to = (from != MOKU_NO_POINT && value->text[2] == ':') ? moku_sgf_point(b, value->text + 3) : from;
             if (from == MOKU_NO_POINT || to == MOKU_NO_POINT) {
                 continue;
             }
@@ -41,30 +31,31 @@ void moku_marks_read(moku_marks* m, const moku_node* node) {
     }
     const moku_prop* labels = moku_tree_prop(node, "LB");
     for (const moku_value* value = (labels != NULL) ? labels->values : NULL; value != NULL; value = value->next) {
-        int p = read_point(b, value->text);
+        int p = moku_sgf_point(b, value->text);
         if (p != MOKU_NO_POINT && value->text[2] == ':' && value->text[3] != '\0') {
             m->label[p] = value->text + 3;
         }
     }
 }
 
-// makes a property out of the points where in is true; false when out of memory
-static bool list_points(moku_tree* t, const char* id, const bool in[MOKU_BOARD_CELLS], moku_new_prop* out) {
-    const moku_board* b = &t->cursor->board;
+// makes a property with a value for each cell whose text is not NULL: the point, and then the text after a ':' unless it
+// is empty; false when out of memory
+static bool list_values(moku_tree* t, const char* id, const char* const text[MOKU_BOARD_CELLS], moku_new_prop* out) {
+    int stride = t->cursor->board.stride;
     *out = (moku_new_prop){ .id = id };
     moku_value** link = &out->values;
-    for (int p = 0; p < b->stride * b->stride; p++) {
-        if (!in[p]) {
+    for (int p = 0; p < MOKU_BOARD_CELLS; p++) {
+        if (text[p] == NULL) {
             continue;
         }
+        size_t size = strlen(text[p]) + 4;
         moku_value* value = moku_arena_push(&t->arena, sizeof(*value));
-        char* text = moku_arena_push(&t->arena, 3);
-        if (value == NULL || text == NULL) {
+        char* copy = moku_arena_push(&t->arena, size);
+        if (value == NULL || copy == NULL) {
             return false;
         }
-        text[0] = (char)('a' + p % b->stride - 1);
-        text[1] = (char)('a' + p / b->stride - 1);
-        value->text = text;
+        snprintf(copy, size, "%c%c%s%s", 'a' + p % stride - 1, 'a' + p / stride - 1, (text[p][0] != '\0') ? ":" : "", text[p]);
+        value->text = copy;
         *link = value;
         link = &value->next;
     }
@@ -94,11 +85,11 @@ bool moku_setup_stone(moku_tree* t, int p, int color) {
     moku_new_prop props[3];
     int n = 0;
     for (int i = 0; i < 3; i++) {
-        bool in[MOKU_BOARD_CELLS] = { false };
+        const char* text[MOKU_BOARD_CELLS];
         for (int q = 0; q < MOKU_BOARD_CELLS; q++) {
-            in[q] = after.cells[q] == i && before.cells[q] != i;
+            text[q] = (after.cells[q] == i && before.cells[q] != i) ? "" : NULL;
         }
-        if (!list_points(t, ids[i], in, &props[n])) {
+        if (!list_values(t, ids[i], text, &props[n])) {
             return false;
         }
         if (props[n].values != NULL || (!add && moku_tree_prop(t->cursor, ids[i]) != NULL)) n++;
@@ -123,48 +114,25 @@ bool moku_setup_turn(moku_tree* t, int color) {
     return moku_tree_change(t, needs_node(t), &after, &(moku_new_prop){ "PL", value }, 1);
 }
 
-// makes the labels property out of m, with text on p if that is not NULL; false when out of memory
-static bool list_labels(moku_tree* t, const moku_marks* m, int p, const char* text, moku_new_prop* out) {
-    const moku_board* b = &t->cursor->board;
-    *out = (moku_new_prop){ .id = "LB" };
-    moku_value** link = &out->values;
-    for (int q = 0; q < b->stride * b->stride; q++) {
-        const char* label = (q == p) ? text : m->label[q];
-        if (label == NULL) {
-            continue;
-        }
-        moku_value* value = moku_arena_push(&t->arena, sizeof(*value));
-        size_t size = strlen(label) + 4;
-        char* copy = moku_arena_push(&t->arena, size);
-        if (value == NULL || copy == NULL) {
-            return false;
-        }
-        snprintf(copy, size, "%c%c:%s", 'a' + q % b->stride - 1, 'a' + q / b->stride - 1, label);
-        value->text = copy;
-        *link = value;
-        link = &value->next;
-    }
-
-    return true;
-}
-
 // replaces whatever is on p with a shape or a label, either of which can be nothing
-static bool replace(moku_tree* t, const moku_marks* m, int p, int shape, const char* label) {
+static bool replace(moku_tree* t, moku_marks* m, int p, int shape, const char* label) {
     moku_new_prop props[3];
     int n = 0;
     for (int i = 1; i < MOKU_N_MARKS; i++) {
         if ((m->shape[p] == i) == (shape == i)) {
             continue;
         }
-        bool in[MOKU_BOARD_CELLS];
+        const char* text[MOKU_BOARD_CELLS];
         for (int q = 0; q < MOKU_BOARD_CELLS; q++) {
-            in[q] = (q == p) ? shape == i : m->shape[q] == i;
+            text[q] = (((q == p) ? shape : m->shape[q]) == i) ? "" : NULL;
         }
-        if (!list_points(t, shape_ids[i], in, &props[n++])) {
+        if (!list_values(t, shape_ids[i], text, &props[n++])) {
             return false;
         }
     }
-    if ((m->label[p] != NULL || label != NULL) && !list_labels(t, m, p, label, &props[n++])) {
+    bool labels = m->label[p] != label; // unless there is none before and after
+    m->label[p] = label;
+    if (labels && !list_values(t, "LB", m->label, &props[n++])) {
         return false;
     }
 

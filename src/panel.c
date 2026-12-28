@@ -1,12 +1,12 @@
 #include "panel.h"
 #include "grid.h"
 #include "render.h"
+#include "rules.h"
 #include "setup.h"
 #include "sgf.h"
 #include "ui.h"
 #include "../third_party/raygui.h"
 
-#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,19 +47,6 @@ int moku_panel_width(int w, int h) {
     return (w - width >= 420 && h >= 620) ? width : 0;
 }
 
-// the value of a property as one line of text; false when the file doesn't have it
-static bool read_info(const moku_tree* t, const char* id, char out[128]) {
-    const moku_prop* prop = moku_tree_prop(t->root, id);
-    if (prop == NULL || moku_sgf_text(out, 128, prop->values->text) == 0) {
-        return false;
-    }
-    for (char* c = out; *c != '\0'; c++) {
-        if (*c == '\n') *c = ' ';
-    }
-
-    return true;
-}
-
 // one player: stone, name, rank, and captures
 static void draw_player(const moku_tree* t, int color, Rectangle r) {
     const moku_board* b = &t->cursor->board;
@@ -72,10 +59,8 @@ static void draw_player(const moku_tree* t, int color, Rectangle r) {
     char name[128];
     char rank[128];
     char full[260];
-    if (!read_info(t, black ? "PB" : "PW", name)) {
-        snprintf(name, sizeof(name), black ? "Black" : "White");
-    }
-    bool ranked = read_info(t, black ? "BR" : "WR", rank);
+    if (moku_sgf_info(name, sizeof(name), t, black ? "PB" : "PW") == 0) strcpy(name, black ? "Black" : "White");
+    bool ranked = moku_sgf_info(rank, sizeof(rank), t, black ? "BR" : "WR") > 0;
     snprintf(full, sizeof(full), "%s%s%s", name, ranked ? " " : "", ranked ? rank : "");
     float x = r.x + 34.0f;
     moku_ui_text(full, x, r.y, r.width - 34.0f, MOKU_BODY, MOKU_TEXT);
@@ -117,10 +102,7 @@ static void draw_info(moku_panel* p, Rectangle r, const moku_tree* t, const moku
     const char* over = (moku_tree_passes(t) >= 2) ? ", game over" : "";
     moku_ui_text(TextFormat("Move %d of %d%s", move, last, over), x, y, width, MOKU_SMALL, MOKU_MUTED);
     if (a != NULL) moku_ui_text_right(lead_text(a->lead), x + width, y, MOKU_SMALL, MOKU_TEXT);
-    char rules[32];
-    snprintf(rules, sizeof(rules), "%s", moku_analysis_rules(t->root));
-    rules[0] = (char)toupper((unsigned char)rules[0]);
-    const char* text = TextFormat("%s, komi %g", rules, moku_analysis_komi(t->root));
+    const char* text = TextFormat("%s, komi %g", moku_rules[moku_rules_find(t->root)].name, moku_rules_komi(t->root));
     float text_width = MeasureTextEx(moku_render_font(), text, MOKU_SMALL, 0.0f).x;
     moku_ui_text(text, x + (width - text_width) / 2.0f, y, width, MOKU_SMALL, MOKU_MUTED);
 }
@@ -287,11 +269,6 @@ static void paste(moku_edit* e, const char* text) {
     free(clean);
 }
 
-// true on the press and on each repeat
-static bool pressed(int key) {
-    return IsKeyPressed(key) || IsKeyPressedRepeat(key);
-}
-
 // changes the comment by what was typed this frame; max is the width of its lines
 static void type_comment(moku_edit* e, float max) {
     bool select = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
@@ -304,12 +281,12 @@ static void type_comment(moku_edit* e, float max) {
         const char* bytes = CodepointToUTF8(c, &n);
         if (!command) moku_edit_insert(e, bytes, n);
     }
-    if (pressed(KEY_ENTER) || pressed(KEY_KP_ENTER)) moku_edit_insert(e, "\n", 1);
+    if (moku_ui_key(KEY_ENTER) || moku_ui_key(KEY_KP_ENTER)) moku_edit_insert(e, "\n", 1);
 
     moku_edit_selection(e, &from, &to);
-    if (pressed(KEY_BACKSPACE) || pressed(KEY_DELETE)) {
+    if (moku_ui_key(KEY_BACKSPACE) || moku_ui_key(KEY_DELETE)) {
         if (from == to) {
-            bool back = pressed(KEY_BACKSPACE);
+            bool back = moku_ui_key(KEY_BACKSPACE);
             if (back) e->anchor = moku_edit_prev(e->text, from);
             else if (to < e->length) e->anchor = moku_edit_next(e->text, to, &c);
         }
@@ -329,30 +306,19 @@ static void type_comment(moku_edit* e, float max) {
     }
     if (command && IsKeyPressed(KEY_V)) paste(e, GetClipboardText());
 
+    // an arrow without shift goes to the end of what is selected
     int line;
     float x;
     moku_edit_find(e, e->cursor, max, moku_ui_char_width, &line, &x);
-    if (pressed(KEY_HOME) || (command && pressed(KEY_LEFT))) {
-        moku_edit_move(e, moku_edit_at(e, line, 0.0f, max, moku_ui_char_width), select);
-    }
-    else if (pressed(KEY_END) || (command && pressed(KEY_RIGHT))) {
-        moku_edit_move(e, moku_edit_at(e, line, INFINITY, max, moku_ui_char_width), select);
-    }
-    else if (pressed(KEY_LEFT)) {
-        moku_edit_move(e, (from != to && !select) ? from : moku_edit_prev(e->text, e->cursor), select);
-    }
-    else if (pressed(KEY_RIGHT) && from != to && !select) {
-        moku_edit_move(e, to, false);
-    }
-    else if (pressed(KEY_RIGHT) && e->cursor < e->length) {
-        moku_edit_move(e, moku_edit_next(e->text, e->cursor, &c), select);
-    }
-    else if (pressed(KEY_UP)) {
-        moku_edit_move(e, moku_edit_at(e, line - 1, x, max, moku_ui_char_width), select);
-    }
-    else if (pressed(KEY_DOWN)) {
-        moku_edit_move(e, moku_edit_at(e, line + 1, x, max, moku_ui_char_width), select);
-    }
+    bool jump = from != to && !select;
+    int target = -1;
+    if (moku_ui_key(KEY_HOME) || (command && moku_ui_key(KEY_LEFT))) target = moku_edit_at(e, line, 0.0f, max, moku_ui_char_width);
+    else if (moku_ui_key(KEY_END) || (command && moku_ui_key(KEY_RIGHT))) target = moku_edit_at(e, line, INFINITY, max, moku_ui_char_width);
+    else if (moku_ui_key(KEY_LEFT)) target = jump ? from : moku_edit_prev(e->text, e->cursor);
+    else if (moku_ui_key(KEY_RIGHT)) target = jump ? to : (e->cursor < e->length) ? moku_edit_next(e->text, e->cursor, &c) : e->length;
+    else if (moku_ui_key(KEY_UP)) target = moku_edit_at(e, line - 1, x, max, moku_ui_char_width);
+    else if (moku_ui_key(KEY_DOWN)) target = moku_edit_at(e, line + 1, x, max, moku_ui_char_width);
+    if (target >= 0) moku_edit_move(e, target, select);
 }
 
 // the comment on the current move; a click starts typing, and a click elsewhere or escape stops it

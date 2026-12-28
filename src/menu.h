@@ -34,8 +34,8 @@ moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const
 // draws the question about saving; returns true once it is answered
 bool moku_menu_ask(const char* name, moku_answer* answer);
 
-// draws the settings and changes s right away; returns true when the window closes
-bool moku_menu_settings(moku_settings_window* w, moku_settings* s);
+// draws the settings and changes s right away
+void moku_menu_settings(moku_settings_window* w, moku_settings* s);
 
 #define MOKU_INFO_FIELDS 5
 #define MOKU_INFO_MAX 128
@@ -45,11 +45,8 @@ typedef struct moku_info_window {
     bool open;
     int typing;    // the field that keys go to, or -1
     char text[MOKU_INFO_FIELDS][MOKU_INFO_MAX];
-    char before[MOKU_INFO_FIELDS][MOKU_INFO_MAX]; // as they were, since only what was changed goes in the file
     double komi;
-    double komi_before;
     int rules;     // index into moku_rules
-    int rules_before;
 } moku_info_window;
 
 // opens the window with what t says

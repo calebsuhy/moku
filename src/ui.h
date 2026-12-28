@@ -26,6 +26,9 @@ void moku_ui_lock(bool locked);
 // whether ctrl, or cmd on a mac, is held
 bool moku_ui_command_held(void);
 
+// true on the press of a key, and again on each repeat while it is held
+bool moku_ui_key(int key);
+
 // width of a character at the body size
 float moku_ui_char_width(int c);
 

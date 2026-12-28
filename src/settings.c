@@ -1,5 +1,7 @@
-#define _XOPEN_SOURCE 700 // for mkdir
+#define _XOPEN_SOURCE 700 // for mkdir and access
 #include "settings.h"
+#include "io.h"
+#include "rules.h"
 #include "sgf.h"
 #include "../third_party/cJSON.h"
 
@@ -8,10 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define FILE_LIMIT 65536 // far more than the settings need
-
-const char* const moku_rules[MOKU_N_RULES] = { "Japanese", "Chinese", "Korean", "AGA", "New Zealand", "Tromp-Taylor" };
 
 moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true } };
@@ -61,14 +62,11 @@ static void read_number(const cJSON* json, const char* name, double low, double 
 
 bool moku_settings_load(moku_settings* s, const char* path) {
     *s = moku_settings_default();
-    FILE* file = fopen(path, "rb");
-    if (file == NULL) {
+    if (access(path, F_OK) != 0) {
         return true; // nothing was ever saved
     }
-    char* text = calloc(FILE_LIMIT + 1, 1);
-    size_t length = (text != NULL) ? fread(text, 1, FILE_LIMIT, file) : 0;
-    fclose(file);
-    cJSON* json = (length < FILE_LIMIT) ? cJSON_Parse(text) : NULL;
+    char* text = moku_io_read(path, FILE_LIMIT);
+    cJSON* json = cJSON_Parse(text);
     free(text);
     if (!cJSON_IsObject(json)) {
         cJSON_Delete(json);
@@ -87,7 +85,7 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     if (size == 13.0 || size == 9.0) s->size = (int)size;
     const cJSON* rules = cJSON_GetObjectItemCaseSensitive(json, "rules");
     for (int i = 0; i < MOKU_N_RULES; i++) {
-        if (cJSON_IsString(rules) && strcmp(rules->valuestring, moku_rules[i]) == 0) s->rules = i;
+        if (cJSON_IsString(rules) && strcmp(rules->valuestring, moku_rules[i].name) == 0) s->rules = i;
     }
     read_bool(json, "suggestions", &s->view.suggestions);
     read_bool(json, "lines", &s->view.lines);
@@ -109,6 +107,10 @@ static void make_folders(const char* path) {
     }
 }
 
+static void write_text(const void* text, FILE* file) {
+    fprintf(file, "%s\n", (const char*)text);
+}
+
 bool moku_settings_save(const moku_settings* s, const char* path) {
     cJSON* json = cJSON_CreateObject();
     bool ok = cJSON_AddStringToObject(json, "katago", s->katago) != NULL
@@ -116,7 +118,7 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddStringToObject(json, "config", s->config) != NULL
         && cJSON_AddNumberToObject(json, "visits", s->visits) != NULL
         && cJSON_AddNumberToObject(json, "size", s->size) != NULL
-        && cJSON_AddStringToObject(json, "rules", moku_rules[s->rules]) != NULL
+        && cJSON_AddStringToObject(json, "rules", moku_rules[s->rules].name) != NULL
         && cJSON_AddNumberToObject(json, "komi", s->komi) != NULL
         && cJSON_AddBoolToObject(json, "suggestions", s->view.suggestions) != NULL
         && cJSON_AddBoolToObject(json, "lines", s->view.lines) != NULL
@@ -128,15 +130,8 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         return false;
     }
 
-    // written next to the old file and moved over it, so a crash can't leave half a file
-    char temporary[MOKU_PATH_MAX + 4];
-    snprintf(temporary, sizeof(temporary), "%s.tmp", path);
     make_folders(path);
-    FILE* file = fopen(temporary, "wb");
-    ok = file != NULL && fprintf(file, "%s\n", text) > 0;
-    if (file != NULL) ok = fclose(file) == 0 && ok;
-    ok = ok && rename(temporary, path) == 0;
-    if (!ok && file != NULL) remove(temporary);
+    ok = moku_io_replace(path, write_text, text);
     cJSON_free(text);
 
     return ok;
@@ -148,7 +143,7 @@ bool moku_settings_new_game(const moku_settings* s, moku_tree* t) {
     }
     char komi[16];
     snprintf(komi, sizeof(komi), "%g", s->komi);
-    if (!moku_sgf_set_text(t, t->root, "RU", moku_rules[s->rules]) || !moku_sgf_set_text(t, t->root, "KM", komi)) {
+    if (!moku_sgf_set_text(t, t->root, "RU", moku_rules[s->rules].name) || !moku_sgf_set_text(t, t->root, "KM", komi)) {
         moku_tree_free(t);
         return false;
     }

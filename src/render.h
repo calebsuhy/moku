@@ -29,8 +29,8 @@ void moku_render_board(const moku_grid* g, bool coordinates);
 // draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT; g and b must have the same n
 void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point);
 
-// draws a see-through stone of color at (col, row), previewing a move
-void moku_render_ghost(const moku_grid* g, int col, int row, int color);
+// draws a see-through stone of color at p, previewing a move
+void moku_render_ghost(const moku_grid* g, int p, int color);
 
 // height in pixels of the strip the status needs at the top of the window
 float moku_render_status_height(void);

@@ -27,8 +27,11 @@ LDLIBS += -framework Cocoa -framework UniformTypeIdentifiers
 else
 OBJS += build/dialog_linux.o
 endif
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf build/test_engine build/test_analysis build/test_layout build/test_edit build/test_settings build/test_files build/test_setup
-TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
+TESTS := $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
+# everything that needs neither raylib nor the system's file window
+CORE := $(filter-out src/main.c src/render.c src/ui.c src/panel.c src/menu.c src/dialog_linux.c,$(wildcard src/*.c))
+CORE_OBJS := $(patsubst src/%.c,build/test/%.o,$(CORE)) build/test/cJSON.o
+TEST_OBJS := $(patsubst build/%,build/test/%.o,$(TESTS)) $(CORE_OBJS)
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
 # targets
@@ -57,34 +60,15 @@ build/%.o: third_party/%.c
 test: $(TESTS)
 	for t in $(TESTS); do ./$$t || exit 1; done
 
-# each test program is its test file plus the module it tests
-$(TESTS): build/test_%: build/test/test_%.o build/test/%.o
-	@mkdir -p $(@D)
+# each test program is its test file and whatever it uses from the core
+$(TESTS): build/%: build/test/%.o build/test/core.a
 	$(CC) $(TEST_LDFLAGS) $^ $(TEST_LDLIBS) -o $@
 
-# the tree is built on the board and the arena, so its test links them too
-build/test_tree: build/test/board.o build/test/arena.o
+build/test/core.a: $(CORE_OBJS)
+	rm -f $@
+	ar rcs $@ $^
 
-# reading and writing files needs the whole tree
-build/test_sgf: build/test/tree.o build/test/board.o build/test/arena.o
-
-# the engine is a process
-build/test_engine: build/test/process.o
-
-# analysis talks to the engine about a tree
-build/test_analysis: build/test/sgf.o build/test/engine.o build/test/process.o build/test/tree.o build/test/board.o build/test/arena.o build/test/grid.o build/test/cJSON.o
-
-# the layout tests read their trees from sgf text
-build/test_layout: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o
-
-# new games are trees, and files are games
-build/test_settings: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o build/test/cJSON.o
-build/test_files: build/test/settings.o build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o build/test/cJSON.o
-
-# edited positions have to survive being saved
-build/test_setup: build/test/sgf.o build/test/tree.o build/test/board.o build/test/arena.o
-
-# sanitized copies of the sources the tests need, kept apart from the program's objects
+# sanitized copies, kept apart from the program's objects
 build/test/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(TEST_CFLAGS) -c $< -o $@

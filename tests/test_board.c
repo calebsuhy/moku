@@ -258,14 +258,12 @@ static int test_ko(void) {
     mu_check(b.ko_point == ko);
     mu_check(b.to_move == MOKU_BLACK);
 
-    mu_check(!moku_board_legal(&b, MOKU_BLACK, ko));
     mu_check(!moku_board_play(&b, MOKU_BLACK, ko)); // immediate retake refused
     mu_check(matches(&b, taken));
 
     mu_check(moku_board_play(&b, MOKU_BLACK, at(&b, 4, 4))); // ko threat elsewhere
     mu_check(b.ko_point == MOKU_NO_POINT);
     mu_check(moku_board_play(&b, MOKU_WHITE, at(&b, 4, 3))); // white answers it
-    mu_check(moku_board_legal(&b, MOKU_BLACK, ko));
     mu_check(moku_board_play(&b, MOKU_BLACK, ko)); // now the retake is fine
     mu_check(b.captures[MOKU_BLACK] == 1);
     mu_check(b.ko_point == at(&b, 1, 1)); // and white cannot retake at once
@@ -333,27 +331,6 @@ static int test_snapback(void) {
     mu_end();
 }
 
-// legal leaves the board alone
-static int test_legal_is_read_only(void) {
-    mu_start();
-    const char* pos[] = {
-        "OX...",
-        ".....",
-        ".....",
-        ".....",
-        ".....",
-    };
-    moku_board b;
-    load(&b, 5, pos);
-    uint64_t hash = b.hash;
-    mu_check(moku_board_legal(&b, MOKU_BLACK, at(&b, 0, 1))); // would capture
-    mu_check(matches(&b, pos));
-    mu_check(b.hash == hash);
-    mu_check(b.captures[MOKU_BLACK] == 0);
-    mu_check(b.to_move == MOKU_BLACK);
-    mu_end();
-}
-
 // setting cells
 static int test_set(void) {
     mu_start();
@@ -416,7 +393,6 @@ int main(void) {
     failed += mu_run(test_ko);
     failed += mu_run(test_pass_clears_ko);
     failed += mu_run(test_snapback);
-    failed += mu_run(test_legal_is_read_only);
     failed += mu_run(test_set);
     failed += mu_run(test_every_point_changes_the_hash);
     return failed != 0;

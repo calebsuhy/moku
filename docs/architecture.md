@@ -8,20 +8,22 @@ Each module knows about one thing, and only `main.c`, `render.c`, `ui.c`, `panel
 | `board` | one position: legal moves, captures, simple ko, and a Zobrist hash | |
 | `arena` | hands out memory that is all freed at once | |
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
-| `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board` |
-| `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
+| `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board`, `sgf` |
+| `io` | reads a whole file, and replaces one safely | |
+| `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena`, `io` |
+| `rules` | rules and komi as game files give them | `tree` |
 | `process` | runs another program with pipes to its input and from its output | |
 | `engine` | runs KataGo and trades lines of text with it | `process` |
-| `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `tree`, `board`, `grid` |
+| `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `rules`, `tree`, `board`, `grid` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `render` | draws the board, stones, marks, analysis, and status line | `grid`, `board`, `tree`, `setup`, `sgf`, `analysis` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
-| `settings` | what moku remembers between runs, and new games | `sgf`, `tree` |
+| `settings` | what moku remembers between runs, and new games | `io`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
 | `ui` | colors, text, and other drawing the panel and menu share | `render`, `edit` |
-| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `layout`, `edit`, `analysis`, `settings`, `sgf`, `tree`, `board`, `grid` |
-| `menu` | draws the bar at the top, the question about saving, and the settings | `ui`, `files`, `settings`, `dialog` |
+| `panel` | draws the panel beside the board and handles what is done in it | `ui`, `render`, `rules`, `layout`, `edit`, `analysis`, `settings`, `sgf`, `tree`, `board`, `grid` |
+| `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
 ## The game tree

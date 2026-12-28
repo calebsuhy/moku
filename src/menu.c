@@ -1,10 +1,9 @@
 #include "menu.h"
-#include "analysis.h"
+#include "rules.h"
 #include "sgf.h"
 #include "ui.h"
 #include "../third_party/raygui.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -75,7 +74,12 @@ static const float indent = 120.0f;
 
 static void draw_rules(float x, float y, int* rules) {
     moku_ui_text("Rules", x, y + 6.0f, indent, MOKU_BODY, MOKU_TEXT);
-    GuiComboBox((Rectangle){ x + indent, y, 170.0f, height }, TextJoin((char**)moku_rules, MOKU_N_RULES, ";"), rules);
+    char names[128] = "";
+    for (int i = 0; i < MOKU_N_RULES; i++) {
+        size_t length = strlen(names);
+        snprintf(names + length, sizeof(names) - length, "%s%s", (i > 0) ? ";" : "", moku_rules[i].name);
+    }
+    GuiComboBox((Rectangle){ x + indent, y, 170.0f, height }, names, rules);
 }
 
 static void draw_komi(float x, float y, double* komi) {
@@ -86,7 +90,7 @@ static void draw_komi(float x, float y, double* komi) {
     if (GuiButton((Rectangle){ x + 80.0f, y, height, height }, "+") && *komi < 150.0) *komi += 0.5;
 }
 
-bool moku_menu_settings(moku_settings_window* w, moku_settings* s) {
+void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     static const int sizes[] = { 19, 13, 9 };
     Rectangle r = draw_window(560.0f, 346.0f);
     float x = r.x + pad;
@@ -96,12 +100,12 @@ bool moku_menu_settings(moku_settings_window* w, moku_settings* s) {
 
     moku_ui_text("KataGo", x, y, width, MOKU_SMALL, MOKU_MUTED);
     y += 22.0f;
-    draw_path(w, "Program", s->katago, (Rectangle){ x, y, width, height });
-    y += row;
-    draw_path(w, "Network", s->model, (Rectangle){ x, y, width, height });
-    y += row;
-    draw_path(w, "Config", s->config, (Rectangle){ x, y, width, height });
-    y += row;
+    static const char* const labels[] = { "Program", "Network", "Config" };
+    char* paths[] = { s->katago, s->model, s->config };
+    for (int i = 0; i < 3; i++) {
+        draw_path(w, labels[i], paths[i], (Rectangle){ x, y, width, height });
+        y += row;
+    }
     moku_ui_text("Visits", x, y + 6.0f, width, MOKU_BODY, MOKU_TEXT);
     if (!w->typing) w->visits = s->visits;
     if (GuiValueBox((Rectangle){ control, y, 100.0f, height }, NULL, &w->visits, 0, 1000000, w->typing)) w->typing = !w->typing;
@@ -119,36 +123,22 @@ bool moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     y += row;
     draw_komi(x, y, &s->komi);
 
-    bool done = GuiButton((Rectangle){ r.x + r.width - pad - 80.0f, y, 80.0f, height }, "Done") || IsKeyPressed(KEY_ESCAPE);
-    if (done) {
+    if (GuiButton((Rectangle){ r.x + r.width - pad - 80.0f, y, 80.0f, height }, "Done") || IsKeyPressed(KEY_ESCAPE)) {
         w->open = false;
         w->typing = false;
     }
     if (!w->typing) s->visits = (w->visits < 1) ? 1 : (w->visits > 1000000) ? 1000000 : w->visits;
-
-    return done;
 }
 
 static const char* const info_ids[MOKU_INFO_FIELDS] = { "PB", "BR", "PW", "WR", "RE" };
 
 void moku_menu_open_info(moku_info_window* w, const moku_tree* t) {
-    // katago's names for the rules, in the order of moku_rules
-    static const char* const rules[MOKU_N_RULES] = { "japanese", "chinese", "korean", "aga", "new-zealand", "tromp-taylor" };
     *w = (moku_info_window){ .open = true, .typing = -1 };
     for (int i = 0; i < MOKU_INFO_FIELDS; i++) {
-        const moku_prop* prop = moku_tree_prop(t->root, info_ids[i]);
-        moku_sgf_text(w->text[i], MOKU_INFO_MAX, (prop != NULL) ? prop->values->text : "");
-        for (char* c = w->text[i]; *c != '\0'; c++) {
-            if (*c == '\n') *c = ' ';
-        }
-        strcpy(w->before[i], w->text[i]);
+        moku_sgf_info(w->text[i], MOKU_INFO_MAX, t, info_ids[i]);
     }
-    for (int i = 0; i < MOKU_N_RULES; i++) {
-        if (strcmp(moku_analysis_rules(t->root), rules[i]) == 0) w->rules = i;
-    }
-    w->rules_before = w->rules;
-    w->komi = moku_analysis_komi(t->root);
-    w->komi_before = w->komi;
+    w->rules = moku_rules_find(t->root);
+    w->komi = moku_rules_komi(t->root);
 }
 
 void moku_menu_info(moku_info_window* w, moku_tree* t) {
@@ -174,15 +164,18 @@ void moku_menu_info(moku_info_window* w, moku_tree* t) {
     if (!done) {
         return;
     }
+
+    // only what was changed goes in the file
     for (int i = 0; i < MOKU_INFO_FIELDS; i++) {
-        if (strcmp(w->text[i], w->before[i]) != 0) moku_sgf_set_text(t, t->root, info_ids[i], w->text[i]);
+        char before[MOKU_INFO_MAX];
+        moku_sgf_info(before, sizeof(before), t, info_ids[i]);
+        if (strcmp(w->text[i], before) != 0) moku_sgf_set_text(t, t->root, info_ids[i], w->text[i]);
     }
-    char komi[16];
-    snprintf(komi, sizeof(komi), "%g", w->komi);
-    bool other_komi = fabs(w->komi - w->komi_before) > 0.1;
-    if (other_komi) moku_sgf_set_text(t, t->root, "KM", komi);
-    if (w->rules != w->rules_before) moku_sgf_set_text(t, t->root, "RU", moku_rules[w->rules]);
-    if (other_komi || w->rules != w->rules_before) moku_tree_forget_analysis(t);
+    bool komi = w->komi != moku_rules_komi(t->root);
+    bool rules = w->rules != moku_rules_find(t->root);
+    if (komi) moku_sgf_set_text(t, t->root, "KM", TextFormat("%g", w->komi));
+    if (rules) moku_sgf_set_text(t, t->root, "RU", moku_rules[w->rules].name);
+    if (komi || rules) moku_tree_forget_analysis(t);
 }
 
 void moku_menu_update(moku_settings_window* w) {

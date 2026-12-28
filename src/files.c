@@ -29,33 +29,33 @@ bool moku_files_busy(const moku_files* f) {
     return f->asking || f->dialog.state == MOKU_DIALOG_OPEN;
 }
 
+// has an action wait for an answer when there are changes, unless another one is waiting already
 static void request(moku_files* f, const moku_tree* t, moku_action action) {
-    f->pending = action;
-    f->asking = t->changed;
+    if (f->pending == MOKU_NOTHING && !moku_files_busy(f)) {
+        f->pending = action;
+        f->asking = t->changed;
+    }
 }
 
 void moku_files_new(moku_files* f, const moku_tree* t) {
-    if (f->pending == MOKU_NOTHING && !moku_files_busy(f)) {
-        request(f, t, MOKU_NEW);
-    }
-}
-
-void moku_files_open(moku_files* f, const moku_tree* t, const char* path) {
-    if (f->pending != MOKU_NOTHING || moku_files_busy(f)) {
-        return;
-    }
-    if (path != NULL && strlen(path) >= sizeof(f->next)) {
-        say(f, "Can't open a file with a name that long");
-        return;
-    }
-    if (path != NULL) strcpy(f->next, path);
-    request(f, t, (path != NULL) ? MOKU_OPEN : MOKU_CHOOSE);
+    request(f, t, MOKU_NEW);
 }
 
 void moku_files_quit(moku_files* f, const moku_tree* t) {
-    if (f->pending == MOKU_NOTHING && !moku_files_busy(f)) {
-        request(f, t, MOKU_QUIT);
+    request(f, t, MOKU_QUIT);
+}
+
+void moku_files_open(moku_files* f, const moku_tree* t, const char* path) {
+    if (f->pending != MOKU_NOTHING || path == NULL) {
+        request(f, t, MOKU_CHOOSE); // which does nothing in the first case
+        return;
     }
+    if (strlen(path) >= sizeof(f->next)) {
+        say(f, "Can't open a file with a name that long");
+        return;
+    }
+    strcpy(f->next, path);
+    request(f, t, MOKU_OPEN);
 }
 
 // writes t to path and makes that its file; on failure nothing else happens either

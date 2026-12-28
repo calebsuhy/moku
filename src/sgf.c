@@ -1,9 +1,10 @@
 #include "sgf.h"
+#include "io.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define FILE_LIMIT (1L << 30) // a folder can say it is as large as a file can get
+#define FILE_LIMIT (1L << 30)
 #define MAX_DEPTH 1000 // nested variations allowed, so a broken file can't overflow the stack
 
 // reading
@@ -111,17 +112,6 @@ static moku_prop* read_prop(reader* r) {
     return prop;
 }
 
-// the cell for two sgf letters, or MOKU_NO_POINT when they are off the board
-static int read_point(const moku_board* b, const char* text) {
-    int col = text[0] - 'a';
-    int row = text[1] - 'a';
-    if (col < 0 || col >= b->n || row < 0 || row >= b->n) {
-        return MOKU_NO_POINT;
-    }
-
-    return moku_board_point(b, col, row);
-}
-
 // puts color on every point in prop, which can be single points (dd) or rectangles (aa:cc)
 static bool place(reader* r, moku_board* b, const moku_prop* prop, int color) {
     for (const moku_value* value = prop->values; value != NULL; value = value->next) {
@@ -129,7 +119,7 @@ static bool place(reader* r, moku_board* b, const moku_prop* prop, int color) {
         size_t length = strlen(text);
         bool rectangle = length == 5 && text[2] == ':';
         const char* last = rectangle ? text + 3 : text;
-        if ((length != 2 && !rectangle) || read_point(b, text) == MOKU_NO_POINT || read_point(b, last) == MOKU_NO_POINT
+        if ((length != 2 && !rectangle) || moku_sgf_point(b, text) == MOKU_NO_POINT || moku_sgf_point(b, last) == MOKU_NO_POINT
             || last[0] < text[0] || last[1] < text[1]) {
             return fail(r, "a setup point is not valid");
         }
@@ -199,7 +189,7 @@ static bool apply_move(reader* r, int color, const char* text) {
         return true;
     }
 
-    int p = (strlen(text) == 2) ? read_point(&node->board, text) : MOKU_NO_POINT;
+    int p = (strlen(text) == 2) ? moku_sgf_point(&node->board, text) : MOKU_NO_POINT;
     if (p == MOKU_NO_POINT) {
         return fail(r, "a move is not on the board");
     }
@@ -343,35 +333,8 @@ bool moku_sgf_parse(moku_tree* t, const char* text, moku_sgf_error* error) {
     return false;
 }
 
-// the whole file at path as a string the caller frees, or NULL
-static char* read_file(const char* path) {
-    FILE* file = fopen(path, "rb");
-    if (file == NULL) {
-        return NULL;
-    }
-    char* text = NULL;
-    if (fseek(file, 0, SEEK_END) == 0) {
-        long size = ftell(file);
-        rewind(file);
-        if (size >= 0 && size <= FILE_LIMIT) {
-            text = malloc((size_t)size + 1);
-        }
-        if (text != NULL) {
-            size_t got = fread(text, 1, (size_t)size, file);
-            text[got] = '\0';
-        }
-        if (ferror(file)) {
-            free(text);
-            text = NULL;
-        }
-    }
-    fclose(file);
-
-    return text;
-}
-
 bool moku_sgf_load(moku_tree* t, const char* path, moku_sgf_error* error) {
-    char* text = read_file(path);
+    char* text = moku_io_read(path, FILE_LIMIT);
     if (text == NULL) {
         *t = (moku_tree){ 0 };
         *error = (moku_sgf_error){ 0, "the file could not be read" };
@@ -428,29 +391,13 @@ void moku_sgf_write(const moku_tree* t, FILE* file) {
     fputc('\n', file);
 }
 
+// moku_sgf_write in the shape moku_io_replace takes
+static void write_game(const void* t, FILE* file) {
+    moku_sgf_write(t, file);
+}
+
 bool moku_sgf_save(const moku_tree* t, const char* path) {
-    // write next to the old file first, so a failed save can't destroy it
-    size_t size = strlen(path) + sizeof(".tmp");
-    char* temp = malloc(size);
-    if (temp == NULL) {
-        return false;
-    }
-    snprintf(temp, size, "%s.tmp", path);
-
-    FILE* file = fopen(temp, "wb");
-    bool ok = (file != NULL);
-    if (ok) {
-        moku_sgf_write(t, file);
-        ok = !ferror(file);
-        ok = (fclose(file) == 0) && ok; // a full disk may only show up here
-        ok = ok && rename(temp, path) == 0;
-        if (!ok) {
-            remove(temp);
-        }
-    }
-    free(temp);
-
-    return ok;
+    return moku_io_replace(path, write_game, t);
 }
 
 size_t moku_sgf_text(char* out, size_t size, const char* value) {
@@ -517,4 +464,24 @@ bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char
     t->changed = true;
 
     return true;
+}
+
+int moku_sgf_point(const moku_board* b, const char* text) {
+    int col = text[0] - 'a';
+    int row = (text[0] != '\0') ? text[1] - 'a' : -1;
+    if (col < 0 || col >= b->n || row < 0 || row >= b->n) {
+        return MOKU_NO_POINT;
+    }
+
+    return moku_board_point(b, col, row);
+}
+
+size_t moku_sgf_info(char* out, size_t size, const moku_tree* t, const char* id) {
+    const moku_prop* prop = moku_tree_prop(t->root, id);
+    size_t length = moku_sgf_text(out, size, (prop != NULL) ? prop->values->text : "");
+    for (char* c = out; *c != '\0'; c++) {
+        if (*c == '\n') *c = ' ';
+    }
+
+    return length;
 }

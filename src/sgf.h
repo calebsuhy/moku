@@ -31,6 +31,12 @@ bool moku_sgf_save(const moku_tree* t, const char* path);
 // it; returns the length of the whole text
 size_t moku_sgf_text(char* out, size_t size, const char* value);
 
+// moku_sgf_text on one line, for a property of the whole game such as PB, or "" when the file doesn't have it
+size_t moku_sgf_info(char* out, size_t size, const moku_tree* t, const char* id);
+
+// the cell for two letters such as "pd", or MOKU_NO_POINT when they are off the board
+int moku_sgf_point(const moku_board* b, const char* text);
+
 // makes text the only value of node's property id, or removes the property when text is empty; id must stay valid as
 // long as t does; returns false and changes nothing when out of memory
 bool moku_sgf_set_text(moku_tree* t, moku_node* node, const char* id, const char* text);

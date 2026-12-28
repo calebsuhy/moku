@@ -191,7 +191,8 @@ static int test_superko(void) {
 
     moku_tree_pass(&t);
     moku_tree_pass(&t); // passing clears the ko point, so the board alone would allow the retake
-    mu_check(moku_board_legal(&t.cursor->board, MOKU_WHITE, retake));
+    moku_board alone = t.cursor->board;
+    mu_check(moku_board_play(&alone, MOKU_WHITE, retake));
     mu_check(!moku_tree_can_play(&t, MOKU_WHITE, retake)); // but it brings back an earlier position
     mu_check(!moku_tree_play(&t, MOKU_WHITE, retake) && t.cursor->first_child == NULL);
 

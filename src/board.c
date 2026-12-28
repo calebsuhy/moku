@@ -157,12 +157,6 @@ bool moku_board_play(moku_board* b, int color, int p) {
     return true;
 }
 
-bool moku_board_legal(const moku_board* b, int color, int p) {
-    moku_board copy = *b;
-
-    return moku_board_play(&copy, color, p);
-}
-
 void moku_board_pass(moku_board* b) {
     b->ko_point = MOKU_NO_POINT;
     b->to_move = moku_board_opponent(b->to_move);
