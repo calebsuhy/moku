@@ -21,7 +21,7 @@ TEST_LDLIBS := -lm
 # --- files ---
 SRCS := $(wildcard src/*.c)
 OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
-TESTS := build/test_grid build/test_board build/test_arena build/test_tree
+TESTS := build/test_grid build/test_board build/test_arena build/test_tree build/test_sgf
 TEST_OBJS := $(patsubst build/test_%,build/test/test_%.o,$(TESTS)) $(patsubst build/test_%,build/test/%.o,$(TESTS))
 DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
@@ -49,6 +49,9 @@ $(TESTS): build/test_%: build/test/test_%.o build/test/%.o
 
 # the tree is built on the board and the arena, so its test links them too
 build/test_tree: build/test/board.o build/test/arena.o
+
+# reading and writing files needs the whole tree
+build/test_sgf: build/test/tree.o build/test/board.o build/test/arena.o
 
 # sanitized copies of the sources the tests need, kept apart from the program's objects
 build/test/%.o: src/%.c

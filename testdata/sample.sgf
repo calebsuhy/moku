@@ -1,0 +1,9 @@
+(;GM[1]FF[4]CA[UTF-8]SZ[9]KM[7]RU[Chinese]
+PB[Black player]PW[White player]RE[?]
+C[A short game for testing moku.]
+;B[gc];W[cg]
+(;B[cc]C[The main line.];W[gg]N[last corner];B[eh];W[];B[])
+(;B[gg]C[The other corner: a comment can hold \] and \\ too.]LB[cc:A][gg:B]
+(;W[cc])
+(;W[ee]TR[gc][gg];AW[cd]AB[dc:ec]C[Three stones added, no move played.]))
+)
