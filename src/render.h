@@ -2,6 +2,7 @@
 #ifndef MOKU_RENDER_H
 #define MOKU_RENDER_H
 
+#include <raylib.h>
 #include <stdbool.h>
 
 #include "analysis.h"
@@ -15,8 +16,14 @@ void moku_render_init(void);
 // frees what moku_render_init loaded; call once before CloseWindow
 void moku_render_shutdown(void);
 
-// draws the board, grid lines, star points and coordinate labels for g
-void moku_render_board(const moku_grid* g);
+// the label font, for drawing text elsewhere
+Font moku_render_font(void);
+
+// color for a move that loses this many points, from green to red
+Color moku_render_loss_color(float lost);
+
+// draws the board, grid lines, star points, and, when coordinates is true, their labels for g
+void moku_render_board(const moku_grid* g, bool coordinates);
 
 // draws every stone on b, and a marker on last_point unless it is MOKU_NO_POINT; g and b must have the same n
 void moku_render_stones(const moku_grid* g, const moku_board* b, int last_point);

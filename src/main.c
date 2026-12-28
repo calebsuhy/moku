@@ -1,6 +1,7 @@
 #include "analysis.h"
 #include "engine.h"
 #include "grid.h"
+#include "panel.h"
 #include "render.h"
 #include "sgf.h"
 #include "tree.h"
@@ -16,10 +17,7 @@ static bool key_step(int key) {
 
 // true on the press of key while ctrl, or cmd on a mac, is held
 static bool shortcut(int key) {
-    bool held = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)
-        || IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
-
-    return held && IsKeyPressed(key);
+    return moku_command_held() && IsKeyPressed(key);
 }
 
 // replaces t with the game at path, or keeps t when the file can't be read; returns whether t is all of the file
@@ -54,8 +52,8 @@ static bool save_game(const moku_tree* t, const char* path, bool own) {
     return ok || own;
 }
 
-// what the status line says about katago
-static const char* katago_status(const moku_engine* e, const moku_analyst* a, const moku_node* node) {
+// what katago is doing; brief leaves out what the panel shows elsewhere
+static const char* katago_status(const moku_engine* e, const moku_analyst* a, const moku_node* node, bool brief) {
     static const char* const states[] = { "stopped", "not found", "starting", "ready" }; // in the order of moku_engine_state
     if (e->state != MOKU_ENGINE_READY) {
         return states[e->state];
@@ -71,6 +69,9 @@ static const char* katago_status(const moku_engine* e, const moku_analyst* a, co
     }
 
     const moku_analysis* n = node->analysis;
+    if (brief) {
+        return TextFormat("%d visits%s", n->visits, n->done ? "" : ", thinking");
+    }
     bool pass = n->n_moves > 0 && n->moves[0].point == MOKU_NO_POINT;
     return TextFormat("B %.1f%%, %c+%.1f, %d visits%s", n->winrate * 100.0f, (n->lead >= 0.0f) ? 'B' : 'W',
         fabsf(n->lead), n->visits, pass ? ", pass is best" : "");
@@ -106,35 +107,44 @@ int main(int argc, char** argv) {
     flags |= FLAG_WINDOW_HIGHDPI;
 #endif
     SetConfigFlags(flags);
-    InitWindow(900, 900, "moku");
+    InitWindow(1280, 800, "moku");
+    SetWindowMinSize(480, 480);
+    SetExitKey(KEY_NULL); // escape is for leaving the comment
     SetTargetFPS(60);
     moku_render_init();
 
     moku_engine engine = { 0 };
     moku_engine_start(&engine, &paths);
     moku_analyst analyst = { .on = true };
-    bool territory = false; // whether to shade who is likely to get each point
+    static moku_panel panel; // static since it is large
+    moku_panel_init(&panel);
 
     while (!WindowShouldClose()) {
+        // keys are letters while a comment is being typed
+        bool typing = panel.typing;
+
         // katago
-        if (IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
-        if (IsKeyPressed(KEY_SPACE)) analyst.on = !analyst.on;
-        if (IsKeyPressed(KEY_T)) territory = !territory;
+        if (!typing && IsKeyPressed(KEY_K)) moku_engine_start(&engine, &paths);
+        if (!typing && IsKeyPressed(KEY_SPACE)) analyst.on = !analyst.on;
+        if (!typing && IsKeyPressed(KEY_T)) panel.territory = !panel.territory;
         moku_engine_poll(&engine);
         moku_analyst_update(&analyst, &engine, &t, GetTime());
 
         // files and board size
         if (shortcut(KEY_O)) {
             moku_analyst_drop(&analyst, &engine);
+            moku_panel_reset(&panel);
             own = open_game(&t, path);
         }
         else if (shortcut(KEY_S)) {
+            moku_panel_commit(&panel, &t);
             own = save_game(&t, path, own);
         }
-        else if (IsKeyPressed(KEY_S)) {
+        else if (!typing && IsKeyPressed(KEY_S)) {
             size_i = (size_i + 1) % 3;
             own = false;
             moku_analyst_drop(&analyst, &engine);
+            moku_panel_reset(&panel);
             moku_tree_free(&t);
             if (!moku_tree_init(&t, sizes[size_i])) {
                 break;
@@ -142,16 +152,19 @@ int main(int argc, char** argv) {
         }
 
         // navigation
-        if (key_step(KEY_LEFT)) moku_tree_back(&t);
-        if (key_step(KEY_RIGHT)) moku_tree_forward(&t);
-        if (key_step(KEY_UP)) moku_tree_prev(&t);
-        if (key_step(KEY_DOWN)) moku_tree_next(&t);
-        if (IsKeyPressed(KEY_HOME)) moku_tree_start(&t);
-        if (IsKeyPressed(KEY_END)) moku_tree_end(&t);
+        if (!typing) {
+            if (key_step(KEY_LEFT)) moku_tree_back(&t);
+            if (key_step(KEY_RIGHT)) moku_tree_forward(&t);
+            if (key_step(KEY_UP)) moku_tree_prev(&t);
+            if (key_step(KEY_DOWN)) moku_tree_next(&t);
+            if (IsKeyPressed(KEY_HOME)) moku_tree_start(&t);
+            if (IsKeyPressed(KEY_END)) moku_tree_end(&t);
+        }
 
-        // layout: the status strip on top, the board centered below it
-        int bar = (int)ceilf(moku_render_status_height());
-        int w = GetScreenWidth();
+        // layout: the panel on the right, or a status strip on top when there is no room for it
+        int panel_w = moku_panel_width(GetScreenWidth(), GetScreenHeight());
+        int bar = (panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height());
+        int w = GetScreenWidth() - panel_w;
         int h = GetScreenHeight() - bar;
         int side = (w < h) ? w : h;
         float margin = fmaxf(side * 0.08f, 36.0f);
@@ -176,41 +189,54 @@ int main(int argc, char** argv) {
             moku_tree_play(&t, to_move, p);
             can_play = false; // the point is taken now, so no ghost this frame
         }
-        else if (!over && IsKeyPressed(KEY_P)) {
+        else if (!typing && !over && IsKeyPressed(KEY_P)) {
             moku_tree_pass(&t);
             can_play = false; // the turn changed, so the hover check is out of date
         }
 
         BeginDrawing();
-        ClearBackground(DARKGRAY);
+        ClearBackground((Color){ 20, 22, 25, 255 });
 
         const moku_board* b = &t.cursor->board; // read after the moves, since they move the cursor
         over = moku_tree_passes(&t) >= 2;
         const moku_analysis* a = analyst.on ? t.cursor->analysis : NULL;
         const moku_analysis* hints = over ? NULL : a;
         const moku_suggestion* hovered = NULL;
+        if (hints != NULL && panel.hovered >= 0 && panel.hovered < hints->n_moves) {
+            hovered = &hints->moves[panel.hovered]; // from the last frame
+        }
         for (int i = 0; can_play && hints != NULL && i < hints->n_moves; i++) {
             if (hints->moves[i].point == p) hovered = &hints->moves[i];
         }
 
-        moku_render_board(&g);
-        if (a != NULL && territory) moku_render_territory(&g, b, a);
+        moku_render_board(&g, panel.coordinates);
+        if (a != NULL && panel.territory) moku_render_territory(&g, b, a);
         moku_render_stones(&g, b, t.cursor->point);
-        if (a != NULL && territory) moku_render_dead(&g, b, a);
-        if (hovered != NULL) {
+        if (a != NULL && panel.territory) moku_render_dead(&g, b, a);
+        if (hovered != NULL && panel.line) {
             moku_render_line(&g, hovered, b->to_move);
         }
         else {
-            if (hints != NULL) moku_render_suggestions(&g, hints);
-            moku_render_variations(&g, t.cursor, hints);
+            if (hints != NULL && panel.suggestions) moku_render_suggestions(&g, hints);
+            moku_render_variations(&g, t.cursor, panel.suggestions ? hints : NULL);
             if (can_play) moku_render_ghost(&g, col, row, b->to_move);
         }
-        moku_render_status(b, moku_tree_depth(&t), over, katago_status(&engine, &analyst, t.cursor));
+        char status[96]; // a copy, since raylib reuses the text it formats
+        snprintf(status, sizeof(status), "%s", katago_status(&engine, &analyst, t.cursor, panel_w > 0));
+        if (panel_w > 0) {
+            Rectangle area = { (float)w, 0.0f, (float)panel_w, (float)GetScreenHeight() };
+            moku_panel_draw(&panel, area, &t, a, status, can_play ? p : MOKU_NO_POINT);
+        }
+        else {
+            panel.hovered = -1;
+            moku_render_status(b, moku_tree_depth(&t), over, status);
+        }
 
         EndDrawing();
     }
 
     moku_engine_stop(&engine);
+    moku_panel_reset(&panel);
     moku_tree_free(&t);
     moku_render_shutdown();
     CloseWindow();

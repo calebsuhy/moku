@@ -59,19 +59,32 @@ static float status_size(void) {
 
 void moku_render_init(void) {
     const char* path = TextFormat("%s%s", GetApplicationDirectory(), font_file);
-    label_font = LoadFontEx(path, font_base, NULL, 0);
+
+    // letters for most european languages, and the punctuation that programs like to put in
+    static const int ranges[][2] = { { 0x20, 0x17f }, { 0x370, 0x3ff }, { 0x400, 0x45f }, { 0x2010, 0x2027 } };
+    int codepoints[1024];
+    int n = 0;
+    for (int i = 0; i < 4; i++) {
+        for (int c = ranges[i][0]; c <= ranges[i][1]; c++) codepoints[n++] = c;
+    }
+    label_font = LoadFontEx(path, font_base, codepoints, n);
     if (!IsFontValid(label_font)) {
         label_font = GetFontDefault(); // file missing: fall back so the labels still draw
         return;
     }
-    SetTextureFilter(label_font.texture, TEXTURE_FILTER_BILINEAR); // smooth when scaled
+    GenTextureMipmaps(&label_font.texture); // small text needs these to stay smooth
+    SetTextureFilter(label_font.texture, TEXTURE_FILTER_TRILINEAR);
 }
 
 void moku_render_shutdown(void) {
     UnloadFont(label_font); // leaves the default font alone on its own
 }
 
-void moku_render_board(const moku_grid* g) {
+Font moku_render_font(void) {
+    return label_font;
+}
+
+void moku_render_board(const moku_grid* g, bool coordinates) {
     // sizes that follow the window 
     float span = (g->n - 1) * g->cell;
     float label_size = fmaxf(span * label_frac, label_min);
@@ -111,6 +124,9 @@ void moku_render_board(const moku_grid* g) {
     } 
 
     // coordinate labels
+    if (!coordinates) {
+        return;
+    }
     float label_out = pad * label_out_frac;   // distance from the outer line to each label's center
     float top_label_y = g->y0 - label_out;    // center line of the column letters
     float left_label_x = g->x0 - label_out;   // center line of the row numbers
@@ -208,23 +224,28 @@ void moku_render_variations(const moku_grid* g, const moku_node* node, const mok
     }
 }
 
-void moku_render_suggestions(const moku_grid* g, const moku_analysis* a) {
+Color moku_render_loss_color(float lost) {
     static const float limits[] = { 0.3f, 1.0f, 2.0f, 3.5f }; // points lost where the next color starts
     static const Color colors[] = {
         { 76, 195, 138, 255 }, { 166, 207, 75, 255 }, { 230, 196, 64, 255 }, { 240, 151, 58, 255 }, { 232, 102, 74, 255 }
     };
+    int c = 0;
+    while (c < 4 && lost >= limits[c]) {
+        c++;
+    }
+
+    return colors[c];
+}
+
+void moku_render_suggestions(const moku_grid* g, const moku_analysis* a) {
     float radius = g->cell * hint_frac;
     for (int i = a->n_moves - 1; i >= 0; i--) {
         const moku_suggestion* move = &a->moves[i];
         if (move->point == MOKU_NO_POINT) {
             continue;
         }
-        int c = 0;
-        while (c < 4 && move->lost >= limits[c]) {
-            c++;
-        }
         Vector2 pos = point_pos(g, move->point);
-        DrawCircleV(pos, radius, colors[c]);
+        DrawCircleV(pos, radius, moku_render_loss_color(move->lost));
         if (i == 0) {
             DrawRing(pos, radius, radius * 1.13f, 0.0f, 360.0f, 48, BLACK);
         }

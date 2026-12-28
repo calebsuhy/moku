@@ -2,7 +2,7 @@
 
 A Go analysis board for KataGo, written in C with raylib.
 
-moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. A side panel is next.
+moku is early. You can play out a game with variations, and open and save SGF files. KataGo shows its suggested moves on the board, how it expects play to go, and who is likely to get which territory. The panel beside the board has the game's details, the suggestions as a table, the variations, and a comment for each move.
 
 ## Building
 
@@ -36,9 +36,17 @@ moku works without KataGo, but it's the point of the program. On a Mac, `brew in
 
 ## Analysis
 
-KataGo looks at the position on screen and stops after 1,000 visits. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. Hover over a suggestion to see how KataGo expects play to go from there.
+KataGo looks at the position on screen and stops after 1,000 visits. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. Hover over a suggestion, on the board or in the table, to see how KataGo expects play to go from there, unless "Lines" is off.
 
-The status line shows Black's chance of winning and who is ahead by how much. Komi and rules come from the game file, or are 6.5 and Japanese when it doesn't say.
+The bar at the top of the panel shows each player's chance of winning, and below it is who is ahead by how much. Komi and rules come from the game file, or are 6.5 and Japanese when it doesn't say.
+
+## The panel
+
+Click a move in the tree to go to it, and scroll to see the rest. Click the comment to write in it, and press Escape or click anywhere else when you are done. Keys go to the comment until then. Ctrl+S saves comments with the game.
+
+The panel is hidden when the window is too small for it.
+
+Chinese, Japanese, and Korean text shows as question marks for now, but is saved as it was.
 
 ## Keys
 
@@ -64,4 +72,4 @@ On a Mac, Cmd works in place of Ctrl.
 
 ## License
 
-MIT. The DejaVu font in `assets/fonts` has its own license next to it, and so does cJSON in `third_party`, at the top of its source.
+MIT. The DejaVu font in `assets/fonts` has its own license next to it, and so do cJSON and raygui in `third_party`, inside their source.

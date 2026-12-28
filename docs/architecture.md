@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c` and `render.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `render.c`, and `panel.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -11,7 +11,10 @@ Each module knows about one thing, and only `main.c` and `render.c` use raylib. 
 | `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena` |
 | `engine` | runs KataGo and trades lines of text with it | |
 | `analysis` | asks KataGo about the position on screen and keeps its answers in the tree | `engine`, `tree`, `board`, `grid` |
+| `layout` | decides where each move goes when the tree is drawn | `tree` |
+| `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `render` | draws the board, stones, analysis, and status line | `grid`, `board`, `tree`, `analysis` |
+| `panel` | draws the panel beside the board and handles what is done in it | `render`, `layout`, `edit`, `analysis`, `sgf`, `tree`, `board`, `grid` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
 ## The game tree
@@ -41,6 +44,14 @@ An answer is checked completely before any of it is used, then stored in the nod
 A question holds the stones that were set up and the moves since, not just the position, since KataGo needs the moves for ko. Captures from before the setup are added to the komi when the rules count them. KataGo reports everything from Black's side, and `analysis` turns the suggestions around when White is to move.
 
 [cJSON](https://github.com/DaveGamble/cJSON) reads the answers. It is in `third_party`, version 1.7.19, unchanged.
+
+## The panel
+
+The panel is drawn from scratch every frame, and each part handles its own mouse and keys while it is drawn. [raygui](https://github.com/raysan5/raygui) does the checkboxes and scrollbars. It is in `third_party`, version 5.0, unchanged. It has no text box with more than one line, so the comment uses `edit`.
+
+In the tree, a move and its first children share a row, and every other variation gets the highest row below with room for it. That is only worked out again when a move is added, and only the part in view is drawn, so files with tens of thousands of variations stay quick.
+
+A comment goes back into the tree when typing stops, and before the game is saved.
 
 ## Superko
 
