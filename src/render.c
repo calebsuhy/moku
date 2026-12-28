@@ -14,7 +14,7 @@ static const float pad_frac = 3.0f;      // board pad as a multiple of the label
 static const float stone_frac = 0.48f;   // stone radius relative to cell size
 static const float status_frac = 0.025f; // status font size as a fraction of the window's shorter side
 static const float status_min = 16.0f;   // smallest status font size, in pixels
-static const float var_frac = 0.36f;   // smallest status font size, in pixels
+static const float var_frac = 0.36f;     // variation letter background radius relative to cell size
 static const Color wood = { 198, 152, 92, 255 }; // board background
 
 // state
