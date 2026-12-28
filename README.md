@@ -36,7 +36,7 @@ moku works without KataGo, but it's the point of the program. On a Mac, `brew in
 
 ## Analysis
 
-KataGo looks at the position on screen and stops after 1,000 visits, which can be changed in the settings. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. Hover over a suggestion, on the board or in the table, to see how KataGo expects play to go from there, unless "Lines" is off.
+KataGo looks at the position on screen and stops after 1,000 visits, which can be changed in the settings. Each move it suggests shows the chance that the player to move wins, and below that how many points the move loses compared to the best one, which has a dark ring. A white ring is around the move that comes next in the game, or letters when there are several. Hover over a suggestion, on the board or in the table, to see how KataGo expects play to go from there, unless "Lines" is off.
 
 The bar at the top of the panel shows each player's chance of winning, and below it is who is ahead by how much. Komi and rules come from the game file, or are 6.5 and Japanese when it doesn't say.
 

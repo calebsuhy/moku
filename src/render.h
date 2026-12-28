@@ -39,8 +39,8 @@ float moku_render_status_height(void);
 // doing on one line starting at y, made smaller when it doesn't fit
 void moku_render_status(const moku_board* b, int move, bool over, const char* katago, float y);
 
-// draws a letter on the point of each child of node, A for the first; passes keep their letter but are not drawn, and
-// letters move to a corner of the suggestions in a, which may be NULL
+// marks the moves that come after node: a white ring when there is only one, or else a letter on each, A for the first;
+// passes keep their letter but are not drawn, and letters move to a corner of the suggestions in a, which may be NULL
 void moku_render_variations(const moku_grid* g, const moku_node* node, const moku_analysis* a);
 
 // draws a shape such as MOKU_TRIANGLE that reaches radius away from pos

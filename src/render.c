@@ -200,28 +200,33 @@ void moku_render_status(const moku_board* b, int move, bool over, const char* ka
 }
 
 void moku_render_variations(const moku_grid* g, const moku_node* node, const moku_analysis* a) {
+    bool only = node->first_child == node->last_child;
     char letter = 'A';
-    for (moku_node* child = node->first_child; child != NULL; child = child->next_sibling) {
-        if (letter > 'Z') {
-            break;
+    for (const moku_node* child = node->first_child; child != NULL && letter <= 'Z'; child = child->next_sibling, letter++) {
+        if (child->point == MOKU_NO_POINT) {
+            continue;
         }
-        
-        if (child->point != MOKU_NO_POINT) {
-            Vector2 pos = point_pos(g, child->point);
-            float radius = g->cell * var_frac;
-            for (int i = 0; a != NULL && i < a->n_moves; i++) {
-                if (a->moves[i].point == child->point) {
-                    pos.x -= g->cell * 0.36f;
-                    pos.y -= g->cell * 0.36f;
-                    radius = g->cell * 0.18f;
-                }
-            }
-            char label[2] = { letter, '\0' };
-            DrawCircleV(pos, radius, wood);
-            draw_label(label, pos, radius * 1.67f, BLACK);
+        Vector2 pos = point_pos(g, child->point);
+        bool suggested = false;
+        for (int i = 0; a != NULL && i < a->n_moves; i++) {
+            suggested = suggested || a->moves[i].point == child->point;
         }
-
-        letter++;
+        char label[2] = { letter, '\0' };
+        if (only) {
+            float radius = g->cell * (suggested ? hint_frac : var_frac);
+            DrawRing(pos, radius - g->cell * 0.06f, radius, 0.0f, 360.0f, 48, WHITE);
+        }
+        else if (suggested) {
+            float radius = g->cell * 0.2f; // on the corner of the suggestion, clear of its numbers
+            pos.x -= g->cell * 0.4f;
+            pos.y -= g->cell * 0.4f;
+            DrawCircleV(pos, radius, (Color){ 20, 22, 25, 255 });
+            draw_label(label, pos, radius * 1.7f, WHITE);
+        }
+        else {
+            DrawCircleV(pos, g->cell * var_frac, wood);
+            draw_label(label, pos, g->cell * 0.6f, BLACK);
+        }
     }
 }
 
