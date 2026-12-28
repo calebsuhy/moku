@@ -44,7 +44,7 @@ void moku_engine_start(moku_engine* e, const moku_engine_paths* paths) {
     const char* config = (paths->config != NULL) ? paths->config : find(found[2], "share/katago/configs/analysis_example.cfg");
 
     // the example config writes a log file per run, so that is turned off; moku expects every number from black's side
-    const char* args[10] = { (katago != NULL) ? katago : "katago", "analysis", "-quit-without-waiting", "-override-config", "logDir=,reportAnalysisWinratesAs=BLACK" };
+    const char* args[12] = { (katago != NULL) ? katago : "katago", "analysis", "-quit-without-waiting", "-override-config", "logDir=,reportAnalysisWinratesAs=BLACK" };
     int n = 5;
     if (model != NULL) {
         args[n++] = "-model";
@@ -53,6 +53,10 @@ void moku_engine_start(moku_engine* e, const moku_engine_paths* paths) {
     if (config != NULL) {
         args[n++] = "-config";
         args[n++] = config;
+    }
+    if (paths->human != NULL) {
+        args[n++] = "-human-model";
+        args[n++] = paths->human;
     }
 
     e->received = malloc(RECEIVE_LIMIT + QUEUE_LIMIT);

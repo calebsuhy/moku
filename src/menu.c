@@ -60,10 +60,10 @@ bool moku_menu_ask(const char* name, moku_answer* answer) {
 }
 
 // one of katago's files, with buttons to change it
-static void draw_path(moku_settings_window* w, const char* label, char* path, Rectangle r) {
+static void draw_path(moku_settings_window* w, const char* label, char* path, const char* unset, Rectangle r) {
     moku_ui_text(label, r.x, r.y + 6.0f, 110.0f, MOKU_BODY, MOKU_TEXT);
     bool set = path[0] != '\0';
-    const char* text = set ? GetFileName(path) : "found by moku";
+    const char* text = set ? GetFileName(path) : unset;
     moku_ui_text(text, r.x + 120.0f, r.y + 6.0f, r.width - 290.0f, MOKU_BODY, set ? MOKU_TEXT : MOKU_MUTED);
     if (GuiButton((Rectangle){ r.x + r.width - 74.0f, r.y, 74.0f, height }, "Choose")) w->choosing = path;
     if (set && GuiButton((Rectangle){ r.x + r.width - 156.0f, r.y, 74.0f, height }, "Clear")) path[0] = '\0';
@@ -92,7 +92,7 @@ static void draw_komi(float x, float y, double* komi) {
 
 void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     static const int sizes[] = { 19, 13, 9 };
-    Rectangle r = draw_window(560.0f, 346.0f);
+    Rectangle r = draw_window(560.0f, 346.0f + row);
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
     float control = x + indent;
@@ -100,10 +100,10 @@ void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
 
     moku_ui_text("KataGo", x, y, width, MOKU_SMALL, MOKU_MUTED);
     y += 22.0f;
-    static const char* const labels[] = { "Program", "Network", "Config" };
-    char* paths[] = { s->katago, s->model, s->config };
-    for (int i = 0; i < 3; i++) {
-        draw_path(w, labels[i], paths[i], (Rectangle){ x, y, width, height });
+    static const char* const labels[] = { "Program", "Network", "Config", "Ranks" };
+    char* paths[] = { s->katago, s->model, s->config, s->human };
+    for (int i = 0; i < 4; i++) {
+        draw_path(w, labels[i], paths[i], (i == 3 && !w->human) ? "not found, see the README" : "found by moku", (Rectangle){ x, y, width, height });
         y += row;
     }
     moku_ui_text("Visits", x, y + 6.0f, width, MOKU_BODY, MOKU_TEXT);

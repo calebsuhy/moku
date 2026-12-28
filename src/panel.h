@@ -8,6 +8,7 @@
 #include "analysis.h"
 #include "edit.h"
 #include "layout.h"
+#include "match.h"
 #include "report.h"
 #include "score.h"
 #include "settings.h"
@@ -31,7 +32,8 @@ typedef enum moku_tool {
 typedef enum moku_tab {
     MOKU_TAB_ANALYZE,
     MOKU_TAB_EDIT,
-    MOKU_TAB_REVIEW
+    MOKU_TAB_REVIEW,
+    MOKU_TAB_PLAY
 } moku_tab;
 
 typedef struct moku_panel {
@@ -41,10 +43,13 @@ typedef struct moku_panel {
     moku_score* score; // the count to show in place of the tabs, or NULL
 
     moku_review* review;
+    moku_play* play;
 
     int tab;          // the moku_tab
     int tool;         // the moku_tool, which only counts in the edit tab
     moku_report report;
+    moku_match match;
+    moku_match_action action; // set to what was clicked in the play tab
     bool info;        // set when the button for the game info is clicked
     bool accept;      // set when the button that saves the count is
     bool resume;      // or the one that closes it

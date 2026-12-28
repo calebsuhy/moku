@@ -25,7 +25,21 @@ static char* write_move(char* out, const moku_board* b, int color, int p) {
     return out + MOVE_LENGTH;
 }
 
-char* moku_analysis_question(const moku_node* node, int id, int visits) {
+float moku_analysis_lost(const moku_node* node) {
+    const moku_node* parent = node->parent;
+    if (parent == NULL || node->color == MOKU_EMPTY || node->analysis == NULL || parent->analysis == NULL) {
+        return -1.0f;
+    }
+    const moku_analysis* before = parent->analysis;
+    if (before->n_moves > 0 && before->moves[0].point == node->point && parent->board.to_move == node->color) {
+        return 0.0f; // it was the best move, so any difference is chance
+    }
+    float lost = before->lead - node->analysis->lead;
+
+    return fmaxf((node->color == MOKU_BLACK) ? lost : -lost, 0.0f);
+}
+
+char* moku_analysis_question(const moku_node* node, int id, int visits, const char* profile) {
     // go back to the last position that was set up instead of played, counting the moves since
     const moku_node* base = node;
     size_t n_moves = 0;
@@ -60,6 +74,10 @@ char* moku_analysis_question(const moku_node* node, int id, int visits) {
     out += snprintf(out, (size_t)(end - out), "{\"id\":\"%d\",\"rules\":\"%s\",\"komi\":%.1f,\"boardXSize\":%d,\"boardYSize\":%d,", id,
         rules->katago, komi, b->n, b->n);
     out += snprintf(out, (size_t)(end - out), "\"maxVisits\":%d,\"reportDuringSearchEvery\":0.1,\"includeOwnership\":true,", visits);
+    if (profile != NULL) {
+        // this adds the guess and leaves the search as it is
+        out += snprintf(out, (size_t)(end - out), "\"includePolicy\":true,\"overrideSettings\":{\"humanSLProfile\":\"%s\"},", profile);
+    }
     out += snprintf(out, (size_t)(end - out), "\"initialPlayer\":\"%c\",\"initialStones\":[", (b->to_move == MOKU_BLACK) ? 'B' : 'W');
     bool stones = false;
     for (int p = 0; p < b->stride * b->stride; p++) {
@@ -201,6 +219,21 @@ bool moku_analysis_read(moku_analysis* out, const moku_board* b, const char* tex
     return ok;
 }
 
+// reads how likely a player is to play each point of b, or returns false when the answer doesn't say
+static bool read_likely(float likely[MOKU_BOARD_CELLS], const moku_board* b, const cJSON* answer) {
+    int i = 0;
+    const cJSON* item;
+    cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(answer, "humanPolicy")) {
+        // the last one is for a pass, and it is -1 where a move isn't allowed
+        if (i < b->n * b->n && !read_number(item, -1.0, 1.0, &likely[moku_board_point(b, i % b->n, i / b->n)])) {
+            return false;
+        }
+        i++;
+    }
+
+    return i == b->n * b->n + 1;
+}
+
 // puts one line from katago into the tree when it answers the current question
 static void take(moku_analyst* a, moku_tree* t, const char* line, double now) {
     if (a->node == NULL) {
@@ -222,6 +255,7 @@ static void take(moku_analyst* a, moku_tree* t, const char* line, double now) {
     }
     else if (read_answer(&read, &a->node->board, answer)) {
         a->running = !read.done;
+        if (read_likely(a->likely, &a->node->board, answer)) a->guessed = a->node;
         double time = now - a->sent;
         if (a->sent > 0.0 && read.visits > 0 && (read.done || (a->speed == 0.0 && time > 1.0))) {
             double speed = read.visits / fmax(time, 0.01);
@@ -248,6 +282,7 @@ void moku_analyst_drop(moku_analyst* a, moku_engine* e) {
         moku_engine_send(e, text);
     }
     a->node = NULL;
+    a->guessed = NULL;
 }
 
 void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double now) {
@@ -271,11 +306,12 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
         a->since = now;
     }
 
-    bool done = node->refused || (node->analysis != NULL && node->analysis->enough >= visits);
+    bool known = node->analysis != NULL && node->analysis->enough >= visits && (a->profile == NULL || a->guessed == node);
+    bool done = visits == 0 || node->refused || known;
     if (!a->on || a->node != NULL || done || (node == t->cursor && now - a->since < DELAY)) {
         return;
     }
-    char* question = moku_analysis_question(node, a->id + 1, visits);
+    char* question = moku_analysis_question(node, a->id + 1, visits, a->profile);
     if (question != NULL && moku_engine_send(e, question)) {
         a->id++;
         a->asked = visits;

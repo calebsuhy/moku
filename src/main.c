@@ -4,6 +4,7 @@
 #include "grid.h"
 #include "menu.h"
 #include "panel.h"
+#include "play.h"
 #include "render.h"
 #include "review.h"
 #include "score.h"
@@ -30,6 +31,10 @@ typedef struct app {
     moku_engine engine;
     moku_analyst analyst;
     moku_review review;
+    moku_play play;
+    bool counted;            // whether the count at the end of that game was opened
+    bool starting;           // whether the next new game is to be played against katago
+    char human[MOKU_PATH_MAX]; // the network for playing at a rank, or "" when there is none
     moku_score score;        // counts while its node is not NULL
 
     moku_settings settings;
@@ -50,13 +55,28 @@ typedef struct app {
     bool can_play;           // or plays a stone
 } app;
 
+// what the network for playing at a rank is called where katago's author offers it
+static const char* const human_network = "b18c384nbt-humanv0.bin.gz";
+
 // starts katago with the files from the command line, or else the settings, or else where the engine looks itself
 static void start_engine(app* m) {
     moku_engine_paths paths = m->given;
     if (paths.katago == NULL && m->settings.katago[0] != '\0') paths.katago = m->settings.katago;
     if (paths.model == NULL && m->settings.model[0] != '\0') paths.model = m->settings.model;
     if (paths.config == NULL && m->settings.config[0] != '\0') paths.config = m->settings.config;
+
+    // next to the settings unless told otherwise; a wrong path would keep katago from starting at all
+    const char* human = TextFormat("%s/%s", GetDirectoryPath(m->settings_path), human_network);
+    if (m->settings.human[0] != '\0') human = m->settings.human;
+    if (paths.human != NULL) human = paths.human;
+    snprintf(m->human, sizeof(m->human), "%s", FileExists(human) ? human : "");
+    paths.human = (m->human[0] != '\0') ? m->human : NULL;
     moku_engine_start(&m->engine, &paths);
+}
+
+// whether what katago thinks has to stay a secret for now
+static bool hidden(const app* m) {
+    return m->play.on && !m->play.show && m->play.look == MOKU_LOOK_NONE;
 }
 
 // what katago is doing; brief leaves out what the panel shows elsewhere
@@ -65,6 +85,7 @@ static const char* katago_status(const app* m, bool brief) {
     const moku_analysis* n = m->tree.cursor->analysis;
     if (m->engine.state != MOKU_ENGINE_READY) return states[m->engine.state];
     if (!m->analyst.on) return "paused";
+    if (hidden(m)) return "hidden, Space shows it";
     if (m->tree.cursor->refused) return "can't analyze this position";
     if (n == NULL) return "thinking";
     if (brief) return TextFormat("%d visits%s", n->visits, n->done ? "" : ", thinking");
@@ -81,6 +102,7 @@ static bool read_arguments(app* m, int argc, char** argv, const char** file) {
         if (more && strcmp(argv[i], "--katago") == 0) m->given.katago = argv[++i];
         else if (more && strcmp(argv[i], "--model") == 0) m->given.model = argv[++i];
         else if (more && strcmp(argv[i], "--config") == 0) m->given.config = argv[++i];
+        else if (more && strcmp(argv[i], "--human") == 0) m->given.human = argv[++i];
         else if (strncmp(argv[i], "--", 2) != 0) *file = argv[i];
         else return false;
     }
@@ -103,6 +125,20 @@ static void open_window(void) {
     moku_ui_init();
 }
 
+// starts a game against katago in the position on screen; new is whether that is an empty board
+static void start_game(app* m, bool new) {
+    const moku_play_options* o = &m->settings.play;
+    if (new && o->handicap > 0) moku_play_handicap(&m->tree, o->handicap);
+    moku_play_start(&m->play, &m->tree, o, new, GetTime(), (unsigned)GetRandomValue(0, 1 << 30));
+    if (new) {
+        char name[32];
+        snprintf(name, sizeof(name), "KataGo, %s", moku_play_rank(o->rank));
+        moku_sgf_set_text(&m->tree, m->tree.root, (m->play.color == MOKU_BLACK) ? "PW" : "PB", name);
+    }
+    m->analyst.on = true;
+    m->review.running = false;
+}
+
 // opening and saving; returns false when it is time to quit
 static bool update_files(app* m) {
     moku_tree loaded;
@@ -115,7 +151,10 @@ static bool update_files(app* m) {
         moku_review_reset(&m->review);
         moku_tree_free(&m->tree);
         m->tree = loaded;
+        m->play = (moku_play){ 0 };
+        if (action == MOKU_NEW && m->starting) start_game(m, true);
     }
+    if (m->files.pending == MOKU_NOTHING) m->starting = false; // it was canceled, or it is done
     if (action != MOKU_NOTHING || m->files.n_messages != m->seen_messages) {
         SetWindowTitle(TextFormat("%s - moku", moku_files_name(&m->files))); // saving can change it too
     }
@@ -141,16 +180,30 @@ static void read_shortcuts(app* m) {
     if (IsKeyPressed(KEY_COMMA)) m->item = MOKU_MENU_SETTINGS;
     if (IsKeyPressed(KEY_Z) && !m->panel.typing) {
         moku_panel_commit(&m->panel, &m->tree);
-        if (shift) moku_tree_redo(&m->tree);
+        if (m->play.on) moku_play_take_back(&m->play, &m->tree);
+        else if (shift) moku_tree_redo(&m->tree);
         else moku_tree_undo(&m->tree);
     }
+}
+
+static void pass(app* m) {
+    moku_tree* t = &m->tree;
+    if (!moku_play_can_move(&m->play, t)) {
+        return;
+    }
+    if (m->play.on || moku_tree_passes(t) < 2) moku_tree_pass(t);
+    moku_play_moved(&m->play, t, GetTime());
+    if (moku_tree_passes(t) >= 2 && !m->play.over) start_count(m); // the end of a game is counted anyway
 }
 
 // the other keys
 static void read_keys(app* m) {
     moku_tree* t = &m->tree;
     if (IsKeyPressed(KEY_K)) start_engine(m);
-    if (IsKeyPressed(KEY_SPACE)) m->analyst.on = !m->analyst.on;
+    if (IsKeyPressed(KEY_SPACE)) {
+        if (m->play.on) m->play.show = !m->play.show;
+        else m->analyst.on = !m->analyst.on;
+    }
     if (IsKeyPressed(KEY_T)) m->settings.view.territory = !m->settings.view.territory;
     if (IsKeyPressed(KEY_S)) {
         int n = t->root->board.n;
@@ -167,10 +220,7 @@ static void read_keys(app* m) {
         if (m->score.node == t->cursor) m->score.final = !m->score.final;
         else start_count(m);
     }
-    if (IsKeyPressed(KEY_P)) {
-        if (moku_tree_passes(t) < 2) moku_tree_pass(t);
-        if (moku_tree_passes(t) >= 2) start_count(m);
-    }
+    if (IsKeyPressed(KEY_P)) pass(m);
     if (m->score.node != NULL && m->score.final && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
     if (m->score.node != NULL && IsKeyPressed(KEY_ESCAPE)) m->panel.resume = true;
     if (m->panel.tab == MOKU_TAB_EDIT && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
@@ -211,7 +261,7 @@ static void read_mouse(app* m) {
         return;
     }
     int to_move = t->cursor->board.to_move;
-    m->can_play = !m->tool && moku_tree_can_play(t, to_move, m->p);
+    m->can_play = !m->tool && moku_play_can_move(&m->play, t) && moku_tree_can_play(t, to_move, m->p);
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         return;
     }
@@ -221,6 +271,7 @@ static void read_mouse(app* m) {
     }
     else if (m->can_play) {
         moku_tree_play(t, to_move, m->p);
+        moku_play_moved(&m->play, t, GetTime());
         m->can_play = false; // the point is taken now, so no ghost this frame
     }
 }
@@ -248,6 +299,10 @@ static void draw_board(const app* m, const moku_analysis* a) {
     if (last != MOKU_NO_POINT && (marks.shape[last] != MOKU_NO_MARK || marks.label[last] != NULL)) last = MOKU_NO_POINT;
     moku_render_stones(&m->grid, b, last);
     if (a != NULL && view->territory) moku_render_dead(&m->grid, b, a);
+    if (hints != NULL && hints->n_moves > 0 && m->play.look != MOKU_LOOK_NONE) {
+        moku_render_line(&m->grid, &hints->moves[0], b->to_move);
+        return;
+    }
     if (hovered != NULL && view->lines) {
         moku_render_line(&m->grid, hovered, b->to_move);
         return;
@@ -271,9 +326,12 @@ static void draw_controls(app* m, const moku_analysis* a) {
     snprintf(status, sizeof(status), "%s", katago_status(m, m->panel_w > 0));
     if (m->panel_w > 0) {
         Rectangle area = { w - (float)m->panel_w, MOKU_MENU_HEIGHT, (float)m->panel_w, (float)(GetScreenHeight() - MOKU_MENU_HEIGHT) };
-        m->panel.waiting = m->analyst.on && m->engine.state == MOKU_ENGINE_READY && !m->tree.cursor->refused;
+        m->panel.waiting = m->analyst.on && !hidden(m) && m->engine.state == MOKU_ENGINE_READY && !m->tree.cursor->refused;
         m->panel.blocked = m->blocked;
         m->panel.review = &m->review;
+        m->panel.play = &m->play;
+        m->panel.match.katago = (m->engine.state == MOKU_ENGINE_READY) ? NULL : (m->engine.state == MOKU_ENGINE_STARTING) ? "KataGo is starting" : "KataGo isn't running";
+        m->panel.match.human = m->human[0] != '\0';
         m->panel.report.ready = m->engine.state == MOKU_ENGINE_READY;
         m->panel.report.paused = !m->analyst.on;
         m->panel.report.speed = m->analyst.speed;
@@ -294,6 +352,33 @@ static void draw_controls(app* m, const moku_analysis* a) {
     if (clicked != MOKU_MENU_NONE) m->item = clicked;
 }
 
+// what was clicked in the play tab
+static void follow_match(app* m) {
+    moku_play* p = &m->play;
+    moku_tree* t = &m->tree;
+    switch (m->panel.action) {
+        case MOKU_MATCH_NOTHING: break;
+        case MOKU_MATCH_NEW:
+            moku_panel_commit(&m->panel, t);
+            m->starting = true;
+            moku_files_new(&m->files, t);
+            break;
+        case MOKU_MATCH_HERE: start_game(m, false); break;
+        case MOKU_MATCH_PASS: pass(m); break;
+        case MOKU_MATCH_TAKE_BACK: moku_play_take_back(p, t); break;
+        case MOKU_MATCH_RESIGN: moku_play_resign(p, t); break;
+        case MOKU_MATCH_RETURN: t->cursor = p->at; break;
+        case MOKU_MATCH_WHY: moku_play_look(p, t, MOKU_LOOK_WHY); break;
+        case MOKU_MATCH_BETTER: moku_play_look(p, t, MOKU_LOOK_BETTER); break;
+        case MOKU_MATCH_KEEP: moku_play_keep(p, t); break;
+        case MOKU_MATCH_REVIEW:
+            m->panel.tab = MOKU_TAB_REVIEW;
+            moku_review_start(&m->review, t);
+            break;
+    }
+    m->panel.action = MOKU_MATCH_NOTHING;
+}
+
 // does what was asked for; after drawing, since a dialog on a mac doesn't return until it is closed
 static void follow_up(app* m) {
     if (m->item != MOKU_MENU_NONE || WindowShouldClose() || IsFileDropped()) moku_panel_commit(&m->panel, &m->tree);
@@ -309,9 +394,12 @@ static void follow_up(app* m) {
     }
     m->panel.report.start = false;
     if (m->panel.accept && m->score.node != NULL) moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
+    if (m->play.over && (m->panel.accept || m->panel.resume)) m->panel.tab = MOKU_TAB_PLAY;
+    if (m->play.over && m->panel.resume) moku_play_resume(&m->play, &m->tree);
     if (m->panel.accept || m->panel.resume) m->score.node = NULL;
     m->panel.accept = false;
     m->panel.resume = false;
+    follow_match(m);
     if (m->panel.info) moku_menu_open_info(&m->info, &m->tree);
     m->panel.info = false;
     if (WindowShouldClose()) moku_files_quit(&m->files, &m->tree);
@@ -322,13 +410,23 @@ static void follow_up(app* m) {
     }
 }
 
-// has katago think about the position on screen, or about the next one of the review
+// has katago think about the position on screen, or about the next one of a game or a review
 static void analyze(app* m) {
     if (!moku_review_update(&m->review, &m->tree)) m->review.running = false; // there is no memory for it
     m->analyst.visits = m->settings.visits;
     m->analyst.next = moku_review_next(&m->review, &m->tree, &m->settings.review, &m->analyst.next_visits);
+    moku_play_options o = m->settings.play;
+    o.teach = o.teach && m->panel_w > 0; // the choice after a bad move is made in the panel
+    if (m->panel_w == 0 && m->play.bad) moku_play_keep(&m->play, &m->tree);
+    if (m->play.on) m->analyst.next = moku_play_next(&m->play, &m->tree, &o, m->settings.visits, &m->analyst.next_visits);
+    bool guess = m->play.on && m->analyst.next == m->play.at && m->play.at->board.to_move != m->play.color;
+    m->analyst.profile = guess ? moku_play_profile(m->play.rank) : NULL;
     moku_engine_poll(&m->engine);
     moku_analyst_update(&m->analyst, &m->engine, &m->tree, GetTime());
+    moku_play_update(&m->play, &m->tree, &m->analyst, &o, GetTime());
+    if (m->play.bad) m->panel.tab = MOKU_TAB_PLAY;
+    if (m->play.over && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2 && !m->counted) start_count(m);
+    m->counted = m->play.over;
     int speed = (int)fmin(m->analyst.speed * 60.0, 1e9);
     if (abs(speed - m->settings.speed) > m->settings.speed / 5) m->settings.speed = speed; // it changes a little all the time
 }
@@ -339,7 +437,8 @@ static void keep_settings(app* m) {
     if (m->window.open || memcmp(s, &m->saved, sizeof(*s)) == 0) {
         return;
     }
-    bool moved = strcmp(s->katago, m->saved.katago) != 0 || strcmp(s->model, m->saved.model) != 0 || strcmp(s->config, m->saved.config) != 0;
+    bool moved = strcmp(s->katago, m->saved.katago) != 0 || strcmp(s->model, m->saved.model) != 0 || strcmp(s->config, m->saved.config) != 0
+        || strcmp(s->human, m->saved.human) != 0;
     if (moved) {
         // another network has other opinions, and another speed
         s->speed = 0;
@@ -357,7 +456,7 @@ int main(int argc, char** argv) {
     static app m = { .analyst = { .on = true } }; // static since it is large
     const char* file = NULL;
     if (!read_arguments(&m, argc, argv, &file)) {
-        fprintf(stderr, "usage: moku [--katago path] [--model path] [--config path] [game.sgf]\n");
+        fprintf(stderr, "usage: moku [--katago path] [--model path] [--config path] [--human path] [game.sgf]\n");
         return 1;
     }
     m.remember = moku_settings_path(m.settings_path);
@@ -391,13 +490,14 @@ int main(int argc, char** argv) {
 
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);
-        const moku_analysis* a = m.analyst.on ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
+        const moku_analysis* a = (m.analyst.on && !hidden(&m)) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
         draw_board(&m, a);
         moku_ui_lock(m.blocked);
         draw_controls(&m, a);
         moku_ui_lock(false);
         moku_answer answer;
         bool answered = m.files.asking && moku_menu_ask(moku_files_name(&m.files), &answer);
+        m.window.human = m.human[0] != '\0';
         if (m.window.open && !m.files.asking) moku_menu_settings(&m.window, &m.settings);
         if (m.info.open && !m.files.asking) moku_menu_info(&m.info, &m.tree);
         EndDrawing();

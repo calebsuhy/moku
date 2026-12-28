@@ -16,7 +16,8 @@
 
 moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
-        .review = { .visits = 100, .mistakes = 5, .check = true } };
+        .review = { .visits = 100, .mistakes = 5, .check = true },
+        .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 } }; // 12 kyu
 }
 
 bool moku_settings_path(char out[MOKU_PATH_MAX]) {
@@ -77,21 +78,34 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_path(json, "katago", s->katago);
     read_path(json, "model", s->model);
     read_path(json, "config", s->config);
+    read_path(json, "human", s->human);
     double visits = s->visits;
     double size = s->size;
     double review_visits = s->review.visits;
     double mistakes = s->review.mistakes;
     double speed = s->speed;
+    double color = s->play.color;
+    double rank = s->play.rank;
+    double handicap = s->play.handicap;
+    double limit = s->play.limit;
     read_number(json, "visits", 1, 1000000, 1, &visits);
     read_number(json, "size", 9, 19, 1, &size);
     read_number(json, "komi", -150, 150, 0.5, &s->komi);
     read_number(json, "review_visits", 1, 1000000, 1, &review_visits);
     read_number(json, "review_mistakes", 1, MOKU_MISTAKES_MAX, 1, &mistakes);
     read_number(json, "speed", 0, 1e9, 1, &speed);
+    read_number(json, "play_color", 0, 2, 1, &color);
+    read_number(json, "play_rank", 0, MOKU_FULL_STRENGTH, 1, &rank);
+    read_number(json, "play_handicap", 0, 9, 1, &handicap);
+    read_number(json, "play_limit", 1, 50, 1, &limit);
     s->visits = (int)visits;
     s->review.visits = (int)review_visits;
     s->review.mistakes = (int)mistakes;
     s->speed = (int)speed;
+    s->play.color = (int)color;
+    s->play.rank = (int)rank;
+    if (handicap != 1.0) s->play.handicap = (int)handicap;
+    s->play.limit = (int)limit;
     if (size == 13.0 || size == 9.0) s->size = (int)size;
     const cJSON* rules = cJSON_GetObjectItemCaseSensitive(json, "rules");
     for (int i = 0; i < MOKU_N_RULES; i++) {
@@ -102,6 +116,7 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_bool(json, "territory", &s->view.territory);
     read_bool(json, "coordinates", &s->view.coordinates);
     read_bool(json, "review_check", &s->review.check);
+    read_bool(json, "play_teach", &s->play.teach);
     cJSON_Delete(json);
 
     return true;
@@ -127,6 +142,7 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
     bool ok = cJSON_AddStringToObject(json, "katago", s->katago) != NULL
         && cJSON_AddStringToObject(json, "model", s->model) != NULL
         && cJSON_AddStringToObject(json, "config", s->config) != NULL
+        && cJSON_AddStringToObject(json, "human", s->human) != NULL
         && cJSON_AddNumberToObject(json, "visits", s->visits) != NULL
         && cJSON_AddNumberToObject(json, "size", s->size) != NULL
         && cJSON_AddStringToObject(json, "rules", moku_rules[s->rules].name) != NULL
@@ -138,6 +154,11 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddNumberToObject(json, "review_visits", s->review.visits) != NULL
         && cJSON_AddNumberToObject(json, "review_mistakes", s->review.mistakes) != NULL
         && cJSON_AddBoolToObject(json, "review_check", s->review.check) != NULL
+        && cJSON_AddNumberToObject(json, "play_color", s->play.color) != NULL
+        && cJSON_AddNumberToObject(json, "play_rank", s->play.rank) != NULL
+        && cJSON_AddNumberToObject(json, "play_handicap", s->play.handicap) != NULL
+        && cJSON_AddBoolToObject(json, "play_teach", s->play.teach) != NULL
+        && cJSON_AddNumberToObject(json, "play_limit", s->play.limit) != NULL
         && cJSON_AddNumberToObject(json, "speed", s->speed) != NULL;
     char* text = ok ? cJSON_Print(json) : NULL;
     cJSON_Delete(json);

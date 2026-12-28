@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "dialog.h"
+#include "play.h"
 #include "review.h"
 #include "tree.h"
 
@@ -21,6 +22,7 @@ typedef struct moku_settings {
     char katago[MOKU_PATH_MAX];
     char model[MOKU_PATH_MAX];
     char config[MOKU_PATH_MAX];
+    char human[MOKU_PATH_MAX]; // or "" to look for it next to the settings
     int visits;       // when katago stops thinking about a position
 
     // for new games
@@ -30,6 +32,7 @@ typedef struct moku_settings {
 
     moku_view view;
     moku_review_options review;
+    moku_play_options play;
     int speed;        // positions katago looked at in a minute, as it was last measured, or 0
 } moku_settings;
 

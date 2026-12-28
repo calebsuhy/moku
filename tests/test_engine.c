@@ -79,7 +79,7 @@ static void nap(void) { nanosleep(&(struct timespec){ .tv_nsec = 1000000 }, NULL
 
 static moku_engine started(const char* mode) {
     moku_engine e = { 0 };
-    moku_engine_start(&e, &(moku_engine_paths){ self, mode, "cfg" });
+    moku_engine_start(&e, &(moku_engine_paths){ .katago = self, .model = mode, .config = "cfg" });
     return e;
 }
 
@@ -166,13 +166,13 @@ static int test_missing(void) {
     mu_start();
     int fds = open_fds();
     moku_engine e = { 0 };
-    moku_engine_start(&e, &(moku_engine_paths){ "/no/such/katago", "m", "c" });
+    moku_engine_start(&e, &(moku_engine_paths){ .katago = "/no/such/katago", .model = "m", .config = "c" });
     mu_check(e.state == MOKU_ENGINE_MISSING && e.process.pid == 0);
     moku_engine_poll(&e);
     mu_check(!moku_engine_send(&e, "hello") && moku_engine_line(&e) == NULL);
     mu_check(open_fds() == fds);
 
-    moku_engine_start(&e, &(moku_engine_paths){ self, "", "c" }); // installed since then
+    moku_engine_start(&e, &(moku_engine_paths){ .katago = self, .model = "", .config = "c" }); // installed since then
     mu_check(wait_ready(&e));
     moku_engine_stop(&e);
     mu_end();
@@ -187,7 +187,7 @@ static int test_crash(void) {
     mu_check(e.state == MOKU_ENGINE_STOPPED && gone(pid) && open_fds() == fds);
     mu_check(!moku_engine_send(&e, "hello"));
 
-    moku_engine_start(&e, &(moku_engine_paths){ self, "", "c" });
+    moku_engine_start(&e, &(moku_engine_paths){ .katago = self, .model = "", .config = "c" });
     mu_check(wait_ready(&e));
 
     // killed from outside while there is still something to send

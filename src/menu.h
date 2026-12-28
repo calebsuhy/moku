@@ -27,6 +27,7 @@ typedef struct moku_settings_window {
     int visits;        // as typed so far; the settings get it when typing is done
     moku_dialog dialog;
     char* choosing;    // the path in the settings that the dialog is for, or NULL
+    bool human;    // whether the network for playing at a rank was found; set this before drawing
 } moku_settings_window;
 
 // draws the bar across a window of this width and returns what was clicked; message replaces the name unless it is ""

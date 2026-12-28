@@ -39,7 +39,10 @@ typedef struct moku_analyst {
     bool on;
     int visits;            // when katago stops thinking about a position
     moku_node* next;       // a position to think about instead of the one on screen, or NULL
-    int next_visits;       // and when to stop thinking about it
+    int next_visits;       // and when to stop thinking about it, or 0 to leave it alone
+    const char* profile;   // the kind of player whose moves to guess as well, such as rank_12k, or NULL
+    const moku_node* guessed; // the position likely is about
+    float likely[MOKU_BOARD_CELLS]; // how likely that player is to play each point there, from 0 to 1
     double speed;          // positions katago looks at in a second, or 0 when it isn't known yet
     moku_node* node;       // the position katago was asked about, or NULL
     bool running;          // whether it is still working on it
@@ -57,8 +60,11 @@ void moku_analyst_update(moku_analyst* a, moku_engine* e, moku_tree* t, double n
 // stops working on the current position; call before its tree is freed
 void moku_analyst_drop(moku_analyst* a, moku_engine* e);
 
-// the question for katago about node, which the caller frees, or NULL when out of memory
-char* moku_analysis_question(const moku_node* node, int id, int visits);
+// points the move to node lost compared to the best one, or -1 when it isn't known
+float moku_analysis_lost(const moku_node* node);
+
+// the question for katago about node, which the caller frees, or NULL when out of memory; profile can be NULL
+char* moku_analysis_question(const moku_node* node, int id, int visits, const char* profile);
 
 // reads an answer about the position b; false when anything needed is missing or makes no sense
 bool moku_analysis_read(moku_analysis* out, const moku_board* b, const char* text);

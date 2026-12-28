@@ -33,7 +33,7 @@ static moku_tree parsed(const char* text) {
 // whether the question about the end of this game contains part, and is valid
 static bool asks(const char* game, const char* part) {
     moku_tree t = parsed(game);
-    char* question = moku_analysis_question(t.cursor, 7, 1000);
+    char* question = moku_analysis_question(t.cursor, 7, 1000, NULL);
     cJSON* json = cJSON_Parse(question);
     bool ok = json != NULL && strstr(question, part) != NULL;
     if (!ok) printf("%s\n", question);
@@ -98,7 +98,7 @@ static int test_long_game(void) {
     mu_start();
     moku_tree t = parsed("(;SZ[2])");
     for (int i = 0; i < 5000; i++) moku_tree_pass(&t);
-    char* question = moku_analysis_question(t.cursor, 1, 1000);
+    char* question = moku_analysis_question(t.cursor, 1, 1000, NULL);
     cJSON* json = cJSON_Parse(question);
     mu_check(cJSON_GetArraySize(cJSON_GetObjectItem(json, "moves")) == 5000);
     cJSON_Delete(json);
@@ -386,6 +386,51 @@ static int test_interrupted(void) {
     mu_end();
 }
 
+// guessing what a player would do
+static int test_likely(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[3];B[aa])");
+    moku_engine e = fake_engine();
+    moku_analyst a = { .on = true, .next = t.cursor, .next_visits = 100, .profile = "rank_12k" };
+    moku_analyst_update(&a, &e, &t, 0.0);
+    moku_analyst_update(&a, &e, &t, 1.0);
+    char* question = moku_analysis_question(t.cursor, 1, 100, "rank_12k");
+    cJSON* json = cJSON_Parse(question);
+    const cJSON* settings = cJSON_GetObjectItem(json, "overrideSettings");
+    mu_check(sent(&e, question) && cJSON_IsTrue(cJSON_GetObjectItem(json, "includePolicy")));
+    mu_check(strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(settings, "humanSLProfile")), "rank_12k") == 0);
+    cJSON_Delete(json);
+    free(question);
+
+    // one number for each point and one for a pass, or it isn't used
+    static const char* const guesses[] = { "[]", "[0,0,0,0,0,0,0,0,0]", "[0,0,0,0,0,0,0,0,0,0,0]", "[-1,0,0,0,\"a\",0,0,0,0.7,0]", "[2,0,0,0,0,0,0,0,0,0]", "3" };
+    char line[512];
+    for (int i = 0; i < 6; i++) {
+        snprintf(line, sizeof(line), "{\"id\":\"1\",\"isDuringSearch\":true,\"moveInfos\":[]," ROOT "," OWNER ",\"humanPolicy\":%s}", guesses[i]);
+        say(&e, line);
+        moku_analyst_update(&a, &e, &t, 2.0);
+        mu_check(a.guessed == NULL && t.cursor->analysis != NULL);
+    }
+    say(&e, "{\"id\":\"1\",\"isDuringSearch\":false,\"moveInfos\":[]," ROOT "," OWNER ",\"humanPolicy\":[-1,0.2,0,0,0,0,0,0,0.7,0.1]}");
+    moku_analyst_update(&a, &e, &t, 3.0);
+    mu_check(a.guessed == t.cursor && near(a.likely[moku_board_point(&t.root->board, 1, 0)], 0.2f));
+    mu_check(near(a.likely[moku_board_point(&t.root->board, 2, 2)], 0.7f) && sent(&e, ""));
+
+    // another position needs its own guess, even when it has enough visits, and no visits means no question
+    moku_node* last = t.cursor;
+    a.next = t.root;
+    a.next_visits = 0;
+    moku_analyst_update(&a, &e, &t, 4.0);
+    mu_check(a.guessed == NULL && a.node == NULL && sent(&e, ""));
+    a.next = last;
+    a.next_visits = 100;
+    moku_analyst_update(&a, &e, &t, 5.0);
+    mu_check(a.node == last && sent(&e, "humanSLProfile"));
+    free(e.received);
+    moku_tree_free(&t);
+    mu_end();
+}
+
 // thinking about a position that isn't on screen, and finding out how fast katago is
 static int test_next(void) {
     mu_start();
@@ -434,6 +479,7 @@ int main(void) {
     failed += mu_run(test_read_real);
     failed += mu_run(test_ask);
     failed += mu_run(test_interrupted);
+    failed += mu_run(test_likely);
     failed += mu_run(test_next);
     return failed != 0;
 }

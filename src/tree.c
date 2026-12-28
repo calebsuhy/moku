@@ -511,3 +511,12 @@ moku_prop* moku_tree_prop(const moku_node* node, const char* id) {
 
     return NULL;
 }
+
+bool moku_tree_linked(const moku_node* node) {
+    const moku_node* child = node->parent->first_child;
+    while (child != NULL && child != node) {
+        child = child->next_sibling;
+    }
+
+    return child != NULL;
+}

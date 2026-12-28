@@ -27,7 +27,7 @@ Then run `./moku`, or `./moku game.sgf` to open a game. On Linux, choosing files
 moku works without KataGo, but it's the point of the program. On a Mac, `brew install katago` is enough, since moku finds it and the network that comes with it. Anywhere else, choose the files in the settings, or give them for one run:
 
 ```sh
-./moku --katago path/to/katago --model path/to/network.bin.gz --config path/to/analysis.cfg game.sgf
+./moku --katago path/to/katago --model path/to/network.bin.gz --config path/to/analysis.cfg --human path/to/humanv0.bin.gz game.sgf
 ```
 
 `--katago` can be left out if `katago` is on your `PATH`. If KataGo stops, the reason is printed in the terminal.
@@ -55,6 +55,24 @@ The Edit tab puts stones, marks, letters, and numbers on the board, chooses who 
 Stones placed after a move, or before moves that are already there, start a new variation, so the moves of the game stay as they were.
 
 Undo takes back moves, stones, marks, and changes to variations. It leaves comments and the game info alone.
+
+## Playing against KataGo
+
+The Play tab starts a new game, or one from the position on screen. While you play, what KataGo thinks is hidden, unless you turn on "Show analysis" or press Space. Taking a move back keeps it as a variation, so nothing is lost for a review later. When both players pass, the game is counted.
+
+With "Stop me when a move loses", moku stops after a bad move. You can look at how KataGo would answer it, look at a better move, try again, or keep it.
+
+To play at a rank from 20 kyu to 9 dan, KataGo needs a second network that has learned from games between people. It is a download of 99 MB, which goes next to moku's settings. On a Mac:
+
+```bash
+mkdir -p ~/"Library/Application Support/moku"
+```
+
+```bash
+curl -L -o ~/"Library/Application Support/moku/b18c384nbt-humanv0.bin.gz" https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz
+```
+
+On Linux, use `~/.config/moku` instead. Then restart moku, or press K. Without this network, KataGo only plays at full strength. The ranks are approximate: it picks moves that players of that rank would often make, without reading ahead.
 
 ## Reviewing a game
 
@@ -93,7 +111,7 @@ The settings are in `~/Library/Application Support/moku/settings.json` on a Mac 
 | Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |
 | S | new game on the next board size: 19x19, 9x9, or 13x13 |
 | Escape | leave the comment or close a window |
-| Space | hide and pause the analysis, or bring it back |
+| Space | hide and pause the analysis, or bring it back; during a game, it only hides it |
 | T | show or hide territory |
 | K | restart KataGo |
 | Ctrl+Z, Ctrl+Shift+Z | undo, and redo |

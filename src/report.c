@@ -151,7 +151,7 @@ static void draw_graph(moku_report* p, Rectangle r, Vector2 mouse, moku_tree* t,
         const moku_analysis* a = review->line[i]->analysis;
         if (a == NULL) continue;
         float height = half * fabsf(a->lead) / most;
-        float bar = fmaxf(step * 0.8f, 1.0f);
+        float bar = fminf(fmaxf(step * 0.8f, 1.0f), 8.0f);
         DrawRectangleRec((Rectangle){ left + (float)i * step - bar / 2.0f, (a->lead > 0.0f) ? middle - height : middle, bar, height }, lead_color);
     }
     DrawLineEx((Vector2){ box.x, middle }, (Vector2){ box.x + box.width, middle }, 1.0f, MOKU_MUTED);

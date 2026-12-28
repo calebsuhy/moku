@@ -23,8 +23,10 @@ void moku_ui_init(void) {
     GuiSetStyle(TOGGLE, BASE_COLOR_NORMAL, ColorToInt(MOKU_CARD)); // darker when it is not chosen
     GuiSetStyle(LISTVIEW, SCROLLBAR_WIDTH, 10);
     for (int i = 0; i < 3; i++) {
-        GuiSetStyle(SLIDER, BORDER_COLOR_NORMAL + 3 * i, ColorToInt(i == 0 ? MOKU_MUTED : MOKU_ACCENT)); // the handle
+        GuiSetStyle(SLIDER, BORDER_COLOR_NORMAL + 3 * i, ColorToInt(i == 0 ? MOKU_MUTED : MOKU_ACCENT)); // the handle of a scroll bar
     }
+    GuiSetStyle(SLIDER, BASE_COLOR_NORMAL, ColorToInt(MOKU_INSET));
+    GuiSetStyle(SLIDER, BASE_COLOR_PRESSED, ColorToInt(MOKU_ACCENT)); // the handle of a slider, which raygui calls pressed
 }
 
 void moku_ui_lock(bool locked) {

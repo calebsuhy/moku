@@ -5,16 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// whether node is still in the tree under its parent
-static bool linked(const moku_node* node) {
-    const moku_node* child = node->parent->first_child;
-    while (child != NULL && child != node) {
-        child = child->next_sibling;
-    }
-
-    return child != NULL;
-}
-
 bool moku_review_update(moku_review* r, const moku_tree* t) {
     if (r->line != NULL && r->version == t->version) {
         return true;
@@ -23,7 +13,7 @@ bool moku_review_update(moku_review* r, const moku_tree* t) {
     int before = 0;
     for (moku_node* node = through; node->parent != NULL; node = node->parent) {
         before++;
-        if (!linked(node)) {
+        if (!moku_tree_linked(node)) {
             through = node->parent; // everything from node on was deleted
             before = 0;
         }
@@ -81,17 +71,7 @@ int moku_review_find(const moku_review* r, const moku_node* node) {
 }
 
 float moku_review_lost(const moku_review* r, int i) {
-    const moku_node* node = r->line[i];
-    if (i == 0 || node->color == MOKU_EMPTY || node->analysis == NULL || r->line[i - 1]->analysis == NULL) {
-        return -1.0f;
-    }
-    const moku_analysis* before = r->line[i - 1]->analysis;
-    if (before->n_moves > 0 && before->moves[0].point == node->point && r->line[i - 1]->board.to_move == node->color) {
-        return 0.0f; // it was the best move, so any difference is chance
-    }
-    float lost = before->lead - node->analysis->lead;
-
-    return fmaxf((node->color == MOKU_BLACK) ? lost : -lost, 0.0f);
+    return moku_analysis_lost(r->line[i]);
 }
 
 bool moku_review_exact(const moku_review* r, int i) {

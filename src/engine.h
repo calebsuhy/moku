@@ -19,6 +19,7 @@ typedef struct moku_engine_paths {
     const char* katago;
     const char* model;
     const char* config;
+    const char* human; // the network that plays like people; without one, NULL means none
 } moku_engine_paths;
 
 // start with { 0 }

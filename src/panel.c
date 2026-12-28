@@ -551,7 +551,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t, katago);
     }
     else {
-        GuiToggleGroup((Rectangle){ x, y, (width - 4.0f) / 3.0f, 28.0f }, "Analyze;Edit;Review", &p->tab);
+        GuiToggleGroup((Rectangle){ x, y, (width - 6.0f) / 4.0f, 28.0f }, "Analyze;Edit;Review;Play", &p->tab);
         if (p->tab == MOKU_TAB_REVIEW) {
             // it takes the place of the tree and the comment
             p->typing = false;
@@ -561,6 +561,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
         }
         p->report.typing = 0;
         if (p->tab == MOKU_TAB_EDIT) draw_tools(p, under, t);
+        else if (p->tab == MOKU_TAB_PLAY) p->action = moku_match_draw(&p->match, under, p->play, &s->play, t);
         else draw_analysis(p, under, t, a, &s->view, katago, point);
     }
     y += tabs + middle + gap;

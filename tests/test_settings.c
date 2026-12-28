@@ -32,7 +32,8 @@ static bool loaded(const char* text) {
 }
 
 static bool is_default(void) {
-    return s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
+    return s.human[0] == '\0' && s.play.color == MOKU_BLACK && s.play.rank == 8 && s.play.handicap == 0 && s.play.teach && s.play.limit == 3
+        && s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
         && s.config[0] == '\0' && s.view.suggestions && s.view.lines && !s.view.territory && s.view.coordinates;
 }
 
@@ -48,6 +49,8 @@ static int test_save_and_load(void) {
     strcpy(s.config, "c\\d");
     s.review = (moku_review_options){ .visits = 400, .mistakes = 50, .check = false };
     s.speed = 9000;
+    strcpy(s.human, "/h/d.bin.gz");
+    s.play = (moku_play_options){ .color = MOKU_EMPTY, .rank = MOKU_FULL_STRENGTH, .handicap = 9, .limit = 50 };
     s.visits = 1000000;
     s.size = 9;
     s.rules = 5;
@@ -64,6 +67,8 @@ static int test_save_and_load(void) {
     mu_check_strings_equal(s.config, before.config);
     mu_check(s.visits == 1000000 && s.size == 9 && s.rules == 5 && s.komi == -7.5);
     mu_check(s.review.visits == 400 && s.review.mistakes == 50 && !s.review.check && s.speed == 9000);
+    mu_check(strcmp(s.human, "/h/d.bin.gz") == 0 && s.play.color == MOKU_EMPTY && s.play.rank == MOKU_FULL_STRENGTH);
+    mu_check(s.play.handicap == 9 && !s.play.teach && s.play.limit == 50);
     mu_check(!s.view.suggestions && !s.view.lines && s.view.territory && !s.view.coordinates);
     mu_check(moku_settings_save(&s, FILE_PATH)); // over the old file
     mu_end();
@@ -78,7 +83,7 @@ static int test_damaged(void) {
 
     // one bad value only loses that value
     const char* ignored[] = {
-        "{}", "{\"visits\":0}", "{\"review_visits\":0}", "{\"review_mistakes\":51}", "{\"review_mistakes\":0}", "{\"speed\":-1}", "{\"review_check\":1}", "{\"visits\":1e99}", "{\"visits\":1.5}", "{\"visits\":\"5\"}", "{\"size\":10}", "{\"size\":-9}",
+        "{}", "{\"visits\":0}", "{\"review_visits\":0}", "{\"review_mistakes\":51}", "{\"review_mistakes\":0}", "{\"speed\":-1}", "{\"play_rank\":30}", "{\"play_color\":3}", "{\"play_handicap\":1}", "{\"play_handicap\":10}", "{\"play_limit\":0}", "{\"play_teach\":\"no\"}", "{\"review_check\":1}", "{\"visits\":1e99}", "{\"visits\":1.5}", "{\"visits\":\"5\"}", "{\"size\":10}", "{\"size\":-9}",
         "{\"rules\":\"chinese\"}", "{\"rules\":3}", "{\"komi\":6.3}", "{\"komi\":1000}", "{\"lines\":0}", "{\"katago\":7}", "{\"new\":1}"
     };
     for (size_t i = 0; i < sizeof ignored / sizeof ignored[0]; i++) {

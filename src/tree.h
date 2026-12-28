@@ -119,6 +119,9 @@ void moku_tree_forget_analysis(moku_tree* t);
 // undo it; color is MOKU_EMPTY and point is MOKU_NO_POINT for a node without a move; returns false and changes nothing when out of memory
 bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* after);
 
+// whether node is still in the tree under its parent, and wasn't deleted or undone; not for the root
+bool moku_tree_linked(const moku_node* node);
+
 // the property of node with this id, or NULL
 moku_prop* moku_tree_prop(const moku_node* node, const char* id);
 
