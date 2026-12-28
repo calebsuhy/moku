@@ -1,5 +1,6 @@
 #include "grid.h"
 #include "render.h"
+#include "sgf.h"
 #include "tree.h"
 #include <raylib.h>
 #include <math.h>
@@ -9,13 +10,48 @@ static bool key_step(int key) {
     return IsKeyPressed(key) || IsKeyPressedRepeat(key);
 }
 
-int main(void) {
+// true on the press of key while ctrl, or cmd on a mac, is held
+static bool shortcut(int key) {
+    bool held = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)
+        || IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
+
+    return held && IsKeyPressed(key);
+}
+
+// replaces t with the game at path, or keeps t when the file can't be read
+static void open_game(moku_tree* t, const char* path) {
+    moku_tree loaded;
+    moku_sgf_error error;
+    if (!moku_sgf_load(&loaded, path, &error)) {
+        TraceLog(LOG_WARNING, "MOKU: %s:%d: %s", path, error.line, error.message);
+        return;
+    }
+
+    moku_tree_free(t);
+    *t = loaded;
+    TraceLog(LOG_INFO, "MOKU: opened %s", path);
+}
+
+static void save_game(const moku_tree* t, const char* path) {
+    if (moku_sgf_save(t, path)) {
+        TraceLog(LOG_INFO, "MOKU: saved %s", path);
+    }
+    else {
+        TraceLog(LOG_WARNING, "MOKU: could not save %s", path);
+    }
+}
+
+int main(int argc, char** argv) {
+    const char* path = (argc > 1) ? argv[1] : "game.sgf"; // what ctrl+o opens and ctrl+s saves
     int sizes[3] = { 19, 9, 13 };
     int size_i = 0;
 
     moku_tree t;
     if (!moku_tree_init(&t, sizes[size_i])) {
         return 1; // nothing else is open yet
+    }
+    if (argc > 1) {
+        open_game(&t, path);
     }
 
     unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
@@ -29,8 +65,14 @@ int main(void) {
     moku_render_init();
 
     while (!WindowShouldClose()) {
-        // board size input
-        if (IsKeyPressed(KEY_S)) {
+        // files and board size
+        if (shortcut(KEY_O)) {
+            open_game(&t, path);
+        }
+        else if (shortcut(KEY_S)) {
+            save_game(&t, path);
+        }
+        else if (IsKeyPressed(KEY_S)) {
             size_i = (size_i + 1) % 3;
             moku_tree_free(&t);
             if (!moku_tree_init(&t, sizes[size_i])) {

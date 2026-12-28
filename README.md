@@ -2,7 +2,7 @@
 
 A Go analysis board for KataGo, written in C with raylib.
 
-moku is early. You can play out a game with variations on 9x9, 13x13, and 19x19 boards. KataGo analysis is next.
+moku is early. You can play out a game with variations, and open and save SGF files. KataGo analysis is next.
 
 ## Building
 
@@ -22,7 +22,7 @@ sudo pacman -S raylib
 make
 ```
 
-Then run `./moku`.
+Then run `./moku`, or `./moku game.sgf` to open a game.
 
 `make test` runs the tests, which don't need raylib or a display.
 
@@ -34,8 +34,12 @@ Then run `./moku`.
 | P | pass |
 | Left, Right | back and forward one move |
 | Up, Down | previous and next variation |
-| Home, End | start and end of the game |
-| S | new game on the next board size |
+| Home, End (Fn+Left, Fn+Right on a Mac) | start and end of the game |
+| S | new game on the next board size: 19x19, 9x9, or 13x13 |
+| Ctrl+O | reload the file, or `game.sgf` if none was given |
+| Ctrl+S | save to that file |
+
+On a Mac, Cmd works in place of Ctrl.
 
 ## Code
 
