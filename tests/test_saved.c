@@ -178,7 +178,6 @@ static int test_damaged(void) {
     size_t length = strlen(text);
     char* damaged = malloc(length + 1);
     mu_check(damaged != NULL);
-    int opened = 0;
     for (int i = 0; i < 20000; i++) {
         memcpy(damaged, text, length + 1);
         // only inside the property, so the game itself is fine
@@ -191,13 +190,10 @@ static int test_damaged(void) {
         }
         if (rand() % 4 == 0) {
             char* cut = start + rand() % (int)size; // or it ends early
-            memmove(cut, start + size, strlen(start + size) + 1);
+            if (cut[-1] != ']') memmove(cut, start + size, strlen(start + size) + 1); // two brackets in a row aren't a game file
         }
         moku_tree back;
-        if (!parse(&back, damaged)) {
-            continue;
-        }
-        opened++;
+        mu_check(parse(&back, damaged)); // the game still opens
         for (const moku_node* node = back.root; node != NULL; node = moku_tree_walk(node, back.root)) {
             const moku_analysis* a = node->analysis;
             if (a == NULL) continue;
@@ -210,7 +206,6 @@ static int test_damaged(void) {
         free(written(&back));
         moku_tree_free(&back);
     }
-    mu_check(opened > 19900); // a cut in the middle of a value can take its bracket with it
     free(damaged);
     free(text);
     moku_tree_free(&t);
