@@ -1,4 +1,5 @@
 #include "report.h"
+#include "maker.h"
 #include "font.h"
 #include "render.h"
 #include "ui.h"
@@ -287,6 +288,11 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
     moku_ui_number(&p->typing, (Rectangle){ x + 122.0f, r.y + 10.0f, 36.0f, 26.0f }, 2, MOKU_MISTAKES_MAX, &o->mistakes);
     moku_ui_choice((Rectangle){ x + width - 160.0f, r.y + 10.0f, 160.0f, 26.0f }, "Both;Black;White", &p->player);
     for (int i = 0; i < 4; i++) moku_ui_text(titles[i], x + columns[i], r.y + 46.0f, width, MOKU_SMALL, MOKU_MUTED);
+    bool any = false;
+    for (int i = 0; i < n; i++) any = any || moku_maker_takes(mistakes[i]);
+    if (!p->making && (!p->ready || review->running || !any)) GuiDisable();
+    if (moku_ui_button((Rectangle){ x + width - 96.0f, r.y + 41.0f, 96.0f, 22.0f }, p->making ? "Stop" : "Add to puzzles", false)) p->add = true;
+    GuiEnable();
 
     Rectangle list = { r.x, r.y + 64.0f, r.width, r.height - 64.0f - 28.0f };
     Rectangle view = moku_ui_scroll(list, (Rectangle){ 0.0f, 0.0f, r.width - 14.0f, (float)n * row_height }, &p->scroll);
@@ -322,6 +328,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
 
     const char* text = TextFormat("Points lost to mistakes: Black %.1f, White %.1f", moku_review_total(review, MOKU_BLACK),
         moku_review_total(review, MOKU_WHITE));
+    if (p->note[0] != '\0') text = p->note;
     if (rough) text = "~ means roughly, as this one isn't double-checked yet";
     else if (n == 0) text = "Moves that lose a point or more show up here";
     moku_ui_text(text, x, r.y + r.height - 23.0f, width, MOKU_SMALL, MOKU_MUTED);

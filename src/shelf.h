@@ -41,6 +41,7 @@ typedef struct moku_shelf {
     bool overview;      // whether all puzzles of the set are shown instead of the comment
     int chosen;         // the set whose row has something else than usual
     moku_row row;       // which is this
+    bool cutting;       // whether to really remove the puzzle; the button for it was clicked once
     bool add;           // set when the button for adding a set is clicked
     moku_edit text;     // the comment on screen, to break it into lines
     Vector2 scroll;

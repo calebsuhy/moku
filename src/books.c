@@ -71,10 +71,10 @@ static int list_files(const char* folder, moku_book** list) {
     return n;
 }
 
-// where the file called name is in folder; its ending may be in capitals
+// where the file called name is in folder, or would be; its ending may be in capitals
 static void find_file(char out[PATH_SIZE], const char* folder, const char* name) {
-    snprintf(out, PATH_SIZE, "%s/%s.sgf", folder, name);
-    if (access(out, F_OK) != 0) snprintf(out, PATH_SIZE, "%s/%s.SGF", folder, name);
+    snprintf(out, PATH_SIZE, "%s/%s.SGF", folder, name);
+    if (access(out, F_OK) != 0) snprintf(out, PATH_SIZE, "%s/%s.sgf", folder, name);
 }
 
 // the contents of a file in folder, or NULL
@@ -225,6 +225,41 @@ bool moku_books_add(moku_books* b, const char* path) {
     snprintf(b->message, sizeof(b->message), ok ? "Added %s" : "Can't add %s", name);
 
     return ok;
+}
+
+bool moku_books_append(moku_books* b, const char* name, const char* text) {
+    char path[PATH_SIZE];
+    find_file(path, b->folder, name);
+    bool there = access(path, F_OK) == 0;
+    char* old = there ? moku_io_read(path, FILE_LIMIT) : NULL;
+    growing all = { 0 };
+    bool ok = b->folder[0] != '\0' && (!there || (old != NULL && add_puzzles(&all, old))) && add_puzzles(&all, text);
+    free(old);
+    if (ok) moku_io_make_folders(path);
+    ok = ok && moku_io_replace(path, write_text, &all);
+    free(all.text);
+
+    return ok;
+}
+
+bool moku_books_cut(moku_books* b, size_t i) {
+    int open = b->open;
+    if (open == -1 || i >= b->list[open].n) {
+        return false;
+    }
+    if (b->list[open].n == 1) {
+        return moku_books_remove(b, open);
+    }
+    size_t from = b->starts[i];
+    size_t to = (i + 1 < b->list[open].n) ? b->starts[i + 1] : strlen(b->text);
+    size_t length = strlen(b->text) - (to - from);
+    memmove(b->text + from, b->text + to, length - from);
+    char path[PATH_SIZE];
+    find_file(path, b->folder, b->list[open].name);
+    bool ok = moku_io_replace(path, write_text, &(growing){ b->text, length });
+    if (!ok) snprintf(b->message, sizeof(b->message), "Can't change %s", b->list[open].name);
+
+    return moku_books_open(b, open) && ok;
 }
 
 bool moku_books_remove(moku_books* b, int i) {

@@ -76,6 +76,17 @@ static int test_add(void) {
     moku_books_find(&b, settings);
     mu_check(b.n == 1 && strcmp(b.list[0].name, "Two eyes") == 0 && moku_books_add(&b, path("from/easy")));
 
+    // adding to a set, and taking puzzles out of it
+    mu_check(moku_books_append(&b, "mine", "(;SZ[5];B[aa])") && moku_books_append(&b, "mine", "(;SZ[6];B[aa])(;SZ[7];B[aa])"));
+    moku_books_find(&b, settings);
+    mu_check(b.n == 3 && strcmp(b.list[1].name, "mine") == 0 && b.list[1].n == 3 && !moku_books_cut(&b, 0) && moku_books_open(&b, 1));
+    uint64_t last = b.list[1].keys[2];
+    mu_check(moku_books_cut(&b, 1) && b.open == 1 && b.list[1].n == 2 && b.list[1].keys[1] == last);
+    mu_check(moku_books_cut(&b, 1) && b.list[1].n == 1 && strcmp(moku_books_puzzle(&b, 0), "(;SZ[5];B[aa])\n") == 0);
+    mu_check(moku_books_cut(&b, 0) && b.n == 2 && b.open == -1);
+    put("config/puzzles/big.sgf", "");
+    mu_check(moku_books_append(&b, "big", "(;SZ[5];B[aa])")); // an empty file is as good as none
+
     // nothing to add
     put("from/empty.sgf", "no games");
     mu_check(!moku_books_add(&b, path("from/empty.sgf")) && !moku_books_add(&b, path("missing.sgf")) && !moku_books_add(&b, ""));

@@ -1,5 +1,6 @@
 #include "shelf.h"
 #include "font.h"
+#include "maker.h"
 #include "render.h"
 #include "sgf.h"
 #include "ui.h"
@@ -85,6 +86,7 @@ void moku_shelf_go(moku_shelf* s, size_t i) {
     s->text_scroll = 0.0f;
     s->tried = false;
     s->overview = false;
+    s->cutting = false;
     s->playing = true;
     if (s->n_picks > 0) {
         const moku_pick* pick = &s->picks[i];
@@ -151,11 +153,31 @@ static void resume(moku_shelf* s, int i) {
     moku_shelf_go(s, at);
 }
 
+// removes the puzzle on the board from its set, and goes on with the next one
+static void cut(moku_shelf* s) {
+    int open = s->books.open;
+    size_t at = (s->n_picks > 0) ? s->picks[s->at].at : s->at;
+    check(s, moku_study_drop(&s->study, key(s))); // so it isn't added again either
+    if (!moku_books_cut(&s->books, at) || s->books.open == -1) {
+        moku_shelf_close(s); // which says why, or there was nothing else in it
+        return;
+    }
+    if (s->n_picks > 0) {
+        s->n_picks--;
+        memmove(&s->picks[s->at], &s->picks[s->at + 1], ((size_t)s->n_picks - s->at) * sizeof(s->picks[0]));
+        for (int i = 0; i < s->n_picks; i++) s->picks[i].at -= s->picks[i].book == open && s->picks[i].at > at;
+        if (s->at == (size_t)s->n_picks) moku_shelf_close(s);
+        else moku_shelf_go(s, s->at);
+        return;
+    }
+    moku_shelf_go(s, (s->at < s->books.list[open].n) ? s->at : s->at - 1);
+}
+
 // what to do, or how it went
 static const char* status(const moku_puzzle* p) {
     switch (p->state) {
         case MOKU_PUZZLE_ASKING: return (p->tree.cursor == p->start) ? TextFormat("%s to play", (p->color == MOKU_BLACK) ? "Black" : "White") : "Good, keep going";
-        case MOKU_PUZZLE_WRONG: return "That doesn't work";
+        case MOKU_PUZZLE_WRONG: return p->close ? "Close, but there's better" : "That doesn't work";
         case MOKU_PUZZLE_SOLVED: return "Solved";
         case MOKU_PUZZLE_SHOWING: return "This is how it goes";
         case MOKU_PUZZLE_SHOWN: return "That was the solution";
@@ -179,15 +201,17 @@ void moku_shelf_draw_title(const moku_shelf* s, Rectangle r) {
         return;
     }
     moku_ui_stone((Vector2){ x + 12.0f, r.y + 60.0f }, 12.0f, p->color);
-    bool wrong = p->state == MOKU_PUZZLE_WRONG;
+    bool wrong = p->state == MOKU_PUZZLE_WRONG && !p->close;
     moku_ui_title(status(p), x + 36.0f, r.y + 49.0f, width - 36.0f, MOKU_LARGE, wrong ? MOKU_BAD : MOKU_ACCENT);
     if (!p->marked) moku_ui_text("The file doesn't say which moves are right, so this uses its first line.", x, r.y + 96.0f, width, MOKU_SMALL, MOKU_MUTED);
 }
 
-// what the file says about the position
+// what the file says about the position, or about the last one before it that it says something about
 static void draw_text(moku_shelf* s, Rectangle r, Vector2 mouse) {
     const moku_puzzle* p = &s->puzzle;
-    const moku_prop* comment = moku_tree_prop(p->tree.cursor, "C");
+    const moku_node* node = p->tree.cursor;
+    while (node != p->start && node->parent != p->start && moku_tree_prop(node, "C") == NULL) node = node->parent;
+    const moku_prop* comment = moku_tree_prop(node, "C");
     if (comment == NULL && p->tree.cursor == p->start) comment = moku_tree_prop(p->tree.root, "C");
     if (comment == NULL) {
         return;
@@ -273,7 +297,8 @@ static void draw_puzzle(moku_shelf* s, Rectangle r, Vector2 mouse) {
     y += 30.0f + pad;
 
     float bottom = r.y + r.height - pad - 28.0f;
-    Rectangle rest = { x, y, r.width - 2.0f * pad, bottom - gap - y };
+    bool own = strcmp(s->books.list[s->books.open].name, MOKU_MISTAKES) == 0; // moku made it, so it may not be a good one
+    Rectangle rest = { x, y, r.width - 2.0f * pad, bottom - gap - y - (own ? 28.0f + gap : 0.0f) };
     int clicked = -1;
     if (s->overview) clicked = draw_overview(s, rest, mouse);
     else if (p->start != NULL) draw_text(s, rest, mouse);
@@ -283,6 +308,10 @@ static void draw_puzzle(moku_shelf* s, Rectangle r, Vector2 mouse) {
         s->overview_scroll.y = moku_ui_follow(0.0f, square * floorf((float)s->at / floorf((rest.width - 14.0f) / square)), rest.height - 26.0f, 2.0f * square);
     }
     if (moku_ui_button((Rectangle){ x, bottom, half, 28.0f }, (s->n_picks > 0) ? "End practice" : "All sets", s->at + 1 == moku_shelf_count(s) && over)) moku_shelf_close(s);
+    else if (own && moku_ui_button((Rectangle){ x, bottom - gap - 28.0f, half, 28.0f }, s->cutting ? "Really remove it?" : "Remove puzzle", s->cutting)) {
+        if (s->cutting) cut(s);
+        else s->cutting = true;
+    }
     else if (clicked >= 0) moku_shelf_go(s, (size_t)clicked);
     else if (back) moku_shelf_go(s, s->at - 1);
     else if (next) moku_shelf_go(s, s->at + 1);

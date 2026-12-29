@@ -126,6 +126,16 @@ bool moku_study_solve(moku_study* s, uint64_t key) {
     return save(s);
 }
 
+bool moku_study_drop(moku_study* s, uint64_t key) {
+    moku_record* r = record(s, key);
+    if (r == NULL) {
+        return false;
+    }
+    r->step = 0;
+
+    return save(s);
+}
+
 // the choice for a set is kept like a puzzle, with a key made from its name
 static uint64_t set_key(const moku_book* book) {
     uint64_t hash = 0xcbf29ce484222325; // fnv

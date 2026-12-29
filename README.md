@@ -84,6 +84,8 @@ A quick look at a move can be off by a few points, so "Double-check the biggest 
 
 The list also has the moves you took back after moku stopped you during a game, since those are mistakes too. They don't count in the points lost, and "Include moves I took back" leaves them out.
 
+"Add to puzzles" makes [puzzles](#puzzles) from the mistakes in the list that lost 5 points or more. KataGo first takes a closer look at every move that may be right, which takes a few seconds for each. moku skips a mistake when more than three moves are right, when a closer look shows that it lost less, and when the same move is best in another one.
+
 A review is saved in the game's file, with everything KataGo found, so it is all there when you open the game again. This makes the file larger, and other programs skip it. If the game was changed somewhere else, moku ignores the numbers that no longer fit.
 
 ## Puzzles
@@ -99,6 +101,8 @@ Each set shows how many of its puzzles you have solved, and opens where you left
 "Practice" gives you puzzles from the ticked sets, which are the ones you have started unless you choose otherwise: first the ones you missed that are due again, then new ones. You can choose how many, and only one of the two kinds. "All due" gives you every missed puzzle that is due and no new ones. It hides which set a puzzle is from, and flips and rotates the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right.
 
 The settings have those days, the speed of replies and solutions, and a button that clears all progress. moku keeps your progress in `progress.txt` next to its settings.
+
+The ones from your own games go in a set called "My mistakes". You only have to find one move, and every move within a point of the best is right. A move that loses less than 3 points doesn't count as a miss, so you can try again. After any other, moku says how many points it loses. "Show the solution" also plays how KataGo expects the game to go on. If a puzzle isn't a good one, "Remove puzzle" takes it out, and it won't be added again.
 
 [Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
 

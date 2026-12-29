@@ -5,6 +5,7 @@
 #include "font.h"
 #include "grid.h"
 #include "menu.h"
+#include "maker.h"
 #include "panel.h"
 #include "play.h"
 #include "render.h"
@@ -27,6 +28,8 @@ typedef struct app {
     moku_tree tree;
     moku_files files;
     moku_panel panel;
+    moku_maker maker;
+    const moku_tree* thinking; // the one katago is asked about
     moku_settings_window window;
     moku_info_window info;
 
@@ -175,6 +178,7 @@ static bool update_files(app* m) {
         moku_panel_reset(&m->panel);
         m->score.node = NULL;
         moku_review_reset(&m->review);
+        moku_maker_stop(&m->maker, "");
         moku_tree_free(&m->tree);
         m->tree = loaded;
         moku_review_restore(&m->review, &m->tree);
@@ -430,6 +434,8 @@ static void draw_controls(app* m, const moku_analysis* a) {
         m->panel.waiting = m->analyst.on && !hidden(m) && m->engine.state == MOKU_ENGINE_READY && !m->tree.cursor->refused;
         m->panel.blocked = m->blocked;
         m->panel.review = &m->review;
+        m->panel.report.making = m->maker.running;
+        m->panel.report.note = m->maker.message;
         m->panel.play = &m->play;
         m->panel.match.katago = (m->engine.state == MOKU_ENGINE_READY) ? NULL : (m->engine.state == MOKU_ENGINE_STARTING) ? "KataGo is starting" : "KataGo isn't running";
         m->panel.match.human = m->human[0] != '\0';
@@ -502,13 +508,54 @@ static void add_set(app* m, const char* path) {
     if (moku_books_add(&m->panel.shelf.books, path)) moku_shelf_find(&m->panel.shelf, m->settings_path);
 }
 
+// finds the sets the first time they are needed
+static void find_sets(app* m) {
+    if (!m->looked) moku_shelf_find(&m->panel.shelf, m->remember ? m->settings_path : "");
+    m->looked = true;
+}
+
+// starts making puzzles from the mistakes in the list, or stops it
+static void make_puzzles(app* m) {
+    moku_shelf* s = &m->panel.shelf;
+    if (m->maker.running) {
+        moku_analyst_drop(&m->analyst, &m->engine);
+        moku_maker_stop(&m->maker, "");
+        return;
+    }
+    find_sets(m);
+    moku_node* mistakes[MOKU_MISTAKES_MAX];
+    int n = moku_review_mistakes(&m->review, &m->settings.review, m->panel.report.player, mistakes);
+    moku_maker_start(&m->maker, mistakes, n, &m->tree, &s->books, &s->study);
+    m->analyst.on = true;
+}
+
+// has katago look at the moves in those puzzles, and adds them when it is done; returns whether it is still at it
+static bool update_maker(app* m) {
+    moku_maker* maker = &m->maker;
+    moku_shelf* s = &m->panel.shelf;
+    if (!maker->running) {
+        return false;
+    }
+    m->analyst.next = moku_maker_next(maker);
+    m->analyst.next_visits = MOKU_REVIEW_CHECK;
+    if (m->engine.state != MOKU_ENGINE_READY || m->play.on) {
+        moku_analyst_drop(&m->analyst, &m->engine);
+        moku_maker_stop(maker, m->play.on ? "" : "KataGo stopped");
+    }
+    else if (m->analyst.next == NULL && !s->playing) { // the sets can't change while one is played
+        moku_analyst_drop(&m->analyst, &m->engine);
+        if (moku_maker_finish(maker, &s->books)) moku_shelf_find(s, m->settings_path);
+    }
+
+    if (maker->running) snprintf(maker->message, sizeof(maker->message), "Double-checking mistake %d of %d", (maker->at < maker->n) ? maker->at + 1 : maker->n, maker->n);
+
+    return maker->running;
+}
+
 // finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
 static void update_puzzles(app* m) {
     moku_shelf* s = &m->panel.shelf;
-    if ((m->panel.tab == MOKU_TAB_PUZZLES || m->window.reset) && !m->looked) {
-        moku_shelf_find(s, m->remember ? m->settings_path : "");
-        m->looked = true;
-    }
+    if (m->panel.tab == MOKU_TAB_PUZZLES || m->window.reset) find_sets(m);
     if (m->window.reset) moku_shelf_reset(s);
     m->window.reset = false;
     moku_dialog_poll(&m->adding);
@@ -529,10 +576,13 @@ static void follow_up(app* m) {
     if (m->item == MOKU_MENU_SETTINGS) m->window.open = true;
     if (m->item == MOKU_MENU_COUNT) start_count(m);
     if (m->panel.report.start) {
+        if (m->maker.running) make_puzzles(m); // which stops it
         m->analyst.on = true;
         moku_review_start(&m->review, &m->tree);
     }
     m->panel.report.start = false;
+    if (m->panel.report.add) make_puzzles(m);
+    m->panel.report.add = false;
     if (m->panel.accept && m->score.node != NULL) {
         moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
         m->play.settled = true;
@@ -561,6 +611,17 @@ static void follow_up(app* m) {
 // has katago think about the position on screen, or about the next one of a game or a review
 static void analyze(app* m) {
     if (!moku_review_update(&m->review, &m->tree)) m->review.running = false; // there is no memory for it
+    moku_engine_poll(&m->engine);
+    bool making = update_maker(m);
+    moku_tree* t = making ? &m->maker.tree : &m->tree;
+    if (t != m->thinking) moku_analyst_drop(&m->analyst, &m->engine);
+    m->thinking = t;
+    if (making) {
+        m->analyst.visits = 0;
+        m->analyst.profile = NULL;
+        moku_analyst_update(&m->analyst, &m->engine, t, GetTime());
+        return;
+    }
     m->analyst.visits = m->settings.visits;
     m->analyst.next = moku_review_next(&m->review, &m->tree, &m->settings.review, &m->analyst.next_visits);
     moku_play_options o = m->settings.play;
@@ -569,7 +630,6 @@ static void analyze(app* m) {
     if (m->play.on) m->analyst.next = moku_play_next(&m->play, &m->tree, &o, m->settings.visits, &m->analyst.next_visits);
     bool guess = m->play.on && m->analyst.next == m->play.at && m->play.at->board.to_move != m->play.color;
     m->analyst.profile = guess ? moku_play_profile(m->play.rank) : NULL;
-    moku_engine_poll(&m->engine);
     moku_analyst_update(&m->analyst, &m->engine, &m->tree, GetTime());
     const moku_node* before = m->tree.cursor;
     moku_play_update(&m->play, &m->tree, &m->analyst, &o, GetTime());
@@ -677,6 +737,7 @@ int main(int argc, char** argv) {
     moku_panel_reset(&m.panel);
     moku_shelf_free(&m.panel.shelf);
     moku_review_reset(&m.review);
+    moku_maker_stop(&m.maker, "");
     moku_tree_free(&m.tree);
     moku_sound_shutdown();
     moku_art_shutdown();

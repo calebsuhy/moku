@@ -129,9 +129,13 @@ bool moku_puzzle_open_turned(moku_puzzle* p, const char* text, int way) {
     return p->start != NULL;
 }
 
+uint64_t moku_puzzle_key_of(const moku_board* b, int color) {
+    uint64_t facts = (uint64_t)(b->n * 2 + (color == MOKU_WHITE));
+    return (b->hash ^ facts) * 0x100000001b3; // fnv
+}
+
 uint64_t moku_puzzle_key(const moku_puzzle* p) {
-    uint64_t facts = (uint64_t)(p->start->board.n * 2 + (p->color == MOKU_WHITE));
-    return (p->start->board.hash ^ facts) * 0x100000001b3; // fnv
+    return moku_puzzle_key_of(&p->start->board, p->color);
 }
 
 void moku_puzzle_close(moku_puzzle* p) {
@@ -152,7 +156,8 @@ bool moku_puzzle_play(moku_puzzle* p, int point, double now) {
     if (!leads(p, node)) {
         p->state = MOKU_PUZZLE_WRONG;
         p->back = node->parent;
-        p->missed = true;
+        p->close = moku_tree_prop(node, MOKU_CLOSE) != NULL;
+        p->missed = p->missed || !p->close;
     }
     else if (ends(p, node)) {
         p->state = MOKU_PUZZLE_SOLVED;
@@ -169,8 +174,8 @@ void moku_puzzle_retry(moku_puzzle* p) {
 }
 
 void moku_puzzle_show(moku_puzzle* p, double now) {
-    if (p->state == MOKU_PUZZLE_ASKING) p->missed = true;
-    else moku_puzzle_retry(p);
+    p->missed = p->missed || p->state == MOKU_PUZZLE_ASKING || p->state == MOKU_PUZZLE_WRONG;
+    if (p->state != MOKU_PUZZLE_ASKING) moku_puzzle_retry(p);
     p->state = MOKU_PUZZLE_SHOWING;
     p->next = now + STEP * p->pace;
 }
@@ -185,8 +190,8 @@ bool moku_puzzle_update(moku_puzzle* p, double now) {
         return false;
     }
     p->tree.cursor = node;
-    bool over = ends(p, node) || node->first_child == NULL;
-    if (p->state == MOKU_PUZZLE_ASKING && over) p->state = MOKU_PUZZLE_SOLVED;
+    bool over = node->first_child == NULL;
+    if (p->state == MOKU_PUZZLE_ASKING && (over || ends(p, node))) p->state = MOKU_PUZZLE_SOLVED;
     if (p->state == MOKU_PUZZLE_SHOWING && over) p->state = MOKU_PUZZLE_SHOWN;
     if (p->state == MOKU_PUZZLE_SHOWING) p->next = now + STEP * p->pace;
 

@@ -22,6 +22,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `puzzle` | plays one puzzle: answers from the lines in its file, and tells right moves from wrong ones | `sgf`, `tree` |
 | `books` | the sets of puzzles in their folder: finds, adds, and opens them | `io`, `puzzle`, `sgf`, `dialog` |
 | `study` | which puzzles were solved or missed, when they are due again, and what to practice | `books`, `io`, `dialog` |
+| `maker` | makes puzzles from the mistakes in a review | `review`, `books`, `puzzle`, `study`, `sgf`, `tree` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
@@ -32,9 +33,9 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `study`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
 | `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
-| `report` | draws the review tab | `ui`, `font`, `render`, `review`, `tree` |
+| `report` | draws the review tab | `ui`, `font`, `render`, `review`, `maker`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
-| `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `puzzle`, `study`, `sgf` |
+| `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `maker`, `puzzle`, `study`, `sgf` |
 | `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `shelf`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
@@ -98,6 +99,8 @@ A puzzle has a tree of its own, apart from the game's, so nothing done there can
 A set is one file with many games. Only the open set is kept in memory, as text with the place where each puzzle begins, and a puzzle is parsed when it is shown. Adding a set copies the puzzles that can be read, so one broken file in a folder doesn't matter.
 
 Progress is kept by what a puzzle is instead of where it is: its key is made from the stones and who plays first, so it stays the same when a set is renamed or gets more puzzles. That is why all sets are read once when the tab is first opened. Practice turns the text of a puzzle before it is parsed, so everything after that works on a normal puzzle, and progress always uses the key of the puzzle as it is in the file. Whether to practice a set is kept in the same list, under a key made from its name.
+
+Making a puzzle from a mistake needs numbers that can be compared. In the search from before the move, most moves only got a small part of the visits, and their numbers can be off by more than what separates right from wrong. So every move that looked good gets a search of its own, and they are compared by what those say. These moves aren't part of the game, so they go in a tree that `maker` has for itself, and KataGo is asked about that one until it is done. A move that isn't right, but too good to count as wrong, has the property `MOKUCLOSE` in the file.
 
 ## Reviewing
 

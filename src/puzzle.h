@@ -7,6 +7,8 @@
 
 #include "tree.h"
 
+#define MOKU_CLOSE "MOKUCLOSE" // the property of a move that isn't right, but too good to count as wrong
+
 typedef enum moku_puzzle_state {
     MOKU_PUZZLE_ASKING,  // waits for a move, or is about to answer one
     MOKU_PUZZLE_WRONG,   // the last move doesn't work
@@ -22,6 +24,7 @@ typedef struct moku_puzzle {
     moku_node* back;    // the position before a wrong move
     int color;          // who has to find the moves
     bool marked;        // whether the file says which moves are right; if not, its main line is
+    bool close;         // whether the wrong move is one of those
     bool missed;        // whether there was a wrong move, or the line was shown
     double next;        // when the next move is made without the player, or 0
     double pace;        // 1, or more to wait longer for each of those
@@ -37,6 +40,9 @@ bool moku_puzzle_open_turned(moku_puzzle* p, const char* text, int way);
 // a number for the position and whose turn it is, to know the puzzle again wherever it is
 uint64_t moku_puzzle_key(const moku_puzzle* p);
 
+// the same for a position where color plays first
+uint64_t moku_puzzle_key_of(const moku_board* b, int color);
+
 // frees everything and leaves p empty
 void moku_puzzle_close(moku_puzzle* p);
 
@@ -49,7 +55,7 @@ bool moku_puzzle_play(moku_puzzle* p, int point, double now);
 // takes back a wrong move, or starts over at the end
 void moku_puzzle_retry(moku_puzzle* p);
 
-// plays the rest of the right line, without a wrong move, or all of it at the end
+// plays the rest of the right line, without a wrong move, or all of it at the end, and how the file goes on after it
 void moku_puzzle_show(moku_puzzle* p, double now);
 
 // makes the next move when it is time; returns whether it did

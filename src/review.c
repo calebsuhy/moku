@@ -98,8 +98,7 @@ void moku_review_start(moku_review* r, const moku_tree* t) {
     r->checking = NULL;
 }
 
-// whether katago still has to look at node to get to this many visits
-static bool lacks(const moku_node* node, int visits) {
+bool moku_review_lacks(const moku_node* node, int visits) {
     return !node->refused && (node->analysis == NULL || node->analysis->enough < visits);
 }
 
@@ -114,7 +113,7 @@ int moku_review_find(const moku_review* r, const moku_node* node) {
 }
 
 bool moku_review_exact(const moku_node* node) {
-    return !lacks(node, MOKU_REVIEW_CHECK) && !lacks(node->parent, MOKU_REVIEW_CHECK);
+    return !moku_review_lacks(node, MOKU_REVIEW_CHECK) && !moku_review_lacks(node->parent, MOKU_REVIEW_CHECK);
 }
 
 // how many nodes there are to look at
@@ -156,7 +155,7 @@ float moku_review_total(const moku_review* r, int color) {
 
 moku_progress moku_review_progress(const moku_review* r, const moku_review_options* o) {
     moku_progress p = { .total = count(r, o) };
-    for (int i = 0; i < p.total; i++) p.done += !lacks(r->line[i], o->visits);
+    for (int i = 0; i < p.total; i++) p.done += !moku_review_lacks(r->line[i], o->visits);
     p.visits = (double)(p.total - p.done) * o->visits;
     if (!o->check || o->visits >= MOKU_REVIEW_CHECK) {
         return p;
@@ -176,7 +175,7 @@ moku_progress moku_review_progress(const moku_review* r, const moku_review_optio
         p.total += n;
         for (int i = 0; i < n; i++) {
             p.done += moku_review_exact(mistakes[i]);
-            p.visits += (lacks(mistakes[i]->parent, MOKU_REVIEW_CHECK) + lacks(mistakes[i], MOKU_REVIEW_CHECK)) * MOKU_REVIEW_CHECK;
+            p.visits += (moku_review_lacks(mistakes[i]->parent, MOKU_REVIEW_CHECK) + moku_review_lacks(mistakes[i], MOKU_REVIEW_CHECK)) * MOKU_REVIEW_CHECK;
         }
     }
 
@@ -188,11 +187,11 @@ moku_node* moku_review_next(moku_review* r, moku_tree* t, const moku_review_opti
         return NULL;
     }
     *visits = o->visits;
-    if (lacks(t->cursor, o->visits)) {
+    if (moku_review_lacks(t->cursor, o->visits)) {
         return t->cursor;
     }
     for (int i = 0; i < count(r, o); i++) {
-        if (lacks(r->line[i], o->visits)) {
+        if (moku_review_lacks(r->line[i], o->visits)) {
             return r->line[i];
         }
     }
@@ -207,7 +206,7 @@ moku_node* moku_review_next(moku_review* r, moku_tree* t, const moku_review_opti
         int color = (i / 2 % 2 == 0) ? MOKU_BLACK : MOKU_WHITE; // two positions of one, and then two of the other
         moku_node* node = (i / 4 < n[color]) ? mistakes[color][i / 4] : NULL;
         if (node != NULL && i % 2 == 0) node = node->parent;
-        if (node == NULL || !lacks(node, MOKU_REVIEW_CHECK)) {
+        if (node == NULL || !moku_review_lacks(node, MOKU_REVIEW_CHECK)) {
             continue;
         }
         if (node != r->checking) {

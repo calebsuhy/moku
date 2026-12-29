@@ -61,6 +61,9 @@ moku_progress moku_review_progress(const moku_review* r, const moku_review_optio
 // where node is in the line, or -1
 int moku_review_find(const moku_review* r, const moku_node* node);
 
+// whether katago still has to look at node to get to this many visits
+bool moku_review_lacks(const moku_node* node, int visits);
+
 // whether katago has looked at the move to node for long enough
 bool moku_review_exact(const moku_node* node);
 
