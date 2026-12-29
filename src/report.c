@@ -112,8 +112,10 @@ static void draw_controls(moku_report* p, Rectangle r, moku_review* review, moku
     moku_ui_number(&p->typing, (Rectangle){ x + width - 62.0f, y, 62.0f, 28.0f }, 1, 1000000, &o->visits);
 
     // what the second step adds is worth knowing before it is turned on
-    moku_review_options with = { o->visits, o->mistakes, true, o->taken };
-    moku_review_options without = { o->visits, o->mistakes, false, o->taken };
+    moku_review_options with = *o;
+    with.check = true;
+    moku_review_options without = *o;
+    without.check = false;
     double extra = moku_review_progress(review, &with).visits - moku_review_progress(review, &without).visits;
     bool deep = o->visits >= MOKU_REVIEW_CHECK;
     y += 39.0f;
@@ -289,15 +291,17 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
     moku_ui_choice((Rectangle){ x + width - 160.0f, r.y + 10.0f, 160.0f, 26.0f }, "Both;Black;White", &p->player);
     for (int i = 0; i < 4; i++) moku_ui_text(titles[i], x + columns[i], r.y + 46.0f, width, MOKU_SMALL, MOKU_MUTED);
     bool any = false;
-    for (int i = 0; i < n; i++) any = any || moku_maker_takes(mistakes[i]);
-    if (!p->making && (!p->ready || review->running || !any)) GuiDisable();
-    if (moku_ui_button((Rectangle){ x + width - 96.0f, r.y + 41.0f, 96.0f, 22.0f }, p->making ? "Stop" : "Add to puzzles", false)) p->add = true;
+    for (int i = 0; i < n; i++) any = any || moku_maker_takes(mistakes[i], (float)o->least);
+    bool idle = p->ready && !review->running && !p->making;
+    if (!p->making && (!idle || !any)) GuiDisable();
+    if (moku_ui_button((Rectangle){ x + width - 96.0f, r.y + 41.0f, 96.0f, 22.0f }, p->making ? "Stop" : "Add the worst", false)) p->add = true;
     GuiEnable();
 
     Rectangle list = { r.x, r.y + 64.0f, r.width, r.height - 64.0f - 28.0f };
     Rectangle view = moku_ui_scroll(list, (Rectangle){ 0.0f, 0.0f, r.width - 14.0f, (float)n * row_height }, &p->scroll);
     bool taken = o->taken && review->n_all > review->n_line; // which leaves less room for the bars
-    float longest = width - columns[3] - (taken ? 134.0f : 66.0f);
+    float longest = width - columns[3] - (taken ? 160.0f : 92.0f);
+    bool locked = GuiIsLocked(); // by a window
     bool rough = false; // whether the mouse is on a number with a ~
     BeginScissorMode((int)view.x, (int)view.y, (int)view.width, (int)view.height);
     for (int i = 0; i < n; i++) {
@@ -309,7 +313,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
         if (hovered || t->cursor == before) DrawRectangleRounded((Rectangle){ row.x + 6.0f, row.y, row.width - 12.0f, row.height }, 0.4f, 6, MOKU_LINE);
         if (hovered) {
             rough = !exact;
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) t->cursor = node->parent;
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse.x < x + width - 26.0f) t->cursor = node->parent;
         }
         float lost = moku_analysis_lost(node);
         float y = row.y + 4.0f;
@@ -320,9 +324,23 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
             moku_ui_text(moku_ui_point(&node->board, before->analysis->moves[0].point), x + columns[2], y, 50.0f, MOKU_BODY, MOKU_TEXT);
         }
         moku_ui_text(TextFormat("%s%.1f", exact ? "" : "~", lost), x + columns[3], y, 50.0f, MOKU_BODY, MOKU_TEXT);
-        if (moku_review_find(review, node) == -1) moku_ui_text_right("taken back", x + width - 4.0f, y + 1.0f, MOKU_SMALL, MOKU_MUTED);
+        if (moku_review_find(review, node) == -1) moku_ui_text_right("taken back", x + width - 30.0f, y + 1.0f, MOKU_SMALL, MOKU_MUTED);
         float bar = longest * lost / moku_analysis_lost(mistakes[0]);
         DrawRectangleRounded((Rectangle){ x + columns[3] + 52.0f, row.y + 10.0f, bar, 4.0f }, 1.0f, 4, moku_render_loss_color(lost));
+
+        // a button to make a puzzle from it, or a tick when there is one
+        if (moku_maker_has(node, p->books)) {
+            moku_ui_tick(x + width - 18.0f, row.y + 4.0f, MOKU_MUTED);
+            continue;
+        }
+        if (!hovered) GuiLock(); // what is scrolled out of the view can't be clicked
+        if (!idle || !moku_maker_takes(node, 1.0f)) GuiDisable();
+        if (moku_ui_button((Rectangle){ x + width - 20.0f, row.y + 2.0f, 20.0f, 20.0f }, "+", false)) {
+            p->add = true;
+            p->one = mistakes[i];
+        }
+        GuiEnable();
+        if (!locked) GuiUnlock();
     }
     EndScissorMode();
 

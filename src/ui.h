@@ -66,6 +66,9 @@ void moku_ui_strip(Rectangle r, float from, float width);
 // a strip to choose one of a few things from
 void moku_ui_choice(Rectangle r, const char* names, int* chosen);
 
+// a tick in a square of 16 pixels at x, y
+void moku_ui_tick(float x, float y, Color color);
+
 // a box with a tick
 void moku_ui_check(float x, float y, const char* label, bool* value);
 

@@ -15,7 +15,7 @@
 
 moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
-        .review = { .visits = 100, .mistakes = 5, .check = true, .taken = true },
+        .review = { .visits = 100, .mistakes = 5, .check = true, .taken = true, .least = 5, .most = 5 },
         .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 }, // 12 kyu
         .study = { .puzzles = 10, .kind = MOKU_KIND_BOTH, .turn = true, .again = true, .waits = { 1, 3, 7, 14, 30 }, .speed = 1 },
         .animate = true, .sound = true };
@@ -84,6 +84,8 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     double size = s->size;
     double review_visits = s->review.visits;
     double mistakes = s->review.mistakes;
+    double least = s->review.least;
+    double most = s->review.most;
     double speed = s->speed;
     double color = s->play.color;
     double rank = s->play.rank;
@@ -97,6 +99,8 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_number(json, "komi", -150, 150, 0.5, &s->komi);
     read_number(json, "review_visits", 1, 1000000, 1, &review_visits);
     read_number(json, "review_mistakes", 1, MOKU_MISTAKES_MAX, 1, &mistakes);
+    read_number(json, "puzzle_least", 1, MOKU_MISTAKES_MAX, 1, &least);
+    read_number(json, "puzzle_most", 1, MOKU_MISTAKES_MAX, 1, &most);
     read_number(json, "speed", 0, 1e9, 1, &speed);
     read_number(json, "play_color", 0, 2, 1, &color);
     read_number(json, "play_rank", 0, MOKU_FULL_STRENGTH, 1, &rank);
@@ -116,6 +120,8 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     s->visits = (int)visits;
     s->review.visits = (int)review_visits;
     s->review.mistakes = (int)mistakes;
+    s->review.least = (int)least;
+    s->review.most = (int)most;
     s->speed = (int)speed;
     s->play.color = (int)color;
     s->play.rank = (int)rank;
@@ -162,6 +168,8 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddBoolToObject(json, "coordinates", s->view.coordinates) != NULL
         && cJSON_AddNumberToObject(json, "review_visits", s->review.visits) != NULL
         && cJSON_AddNumberToObject(json, "review_mistakes", s->review.mistakes) != NULL
+        && cJSON_AddNumberToObject(json, "puzzle_least", s->review.least) != NULL
+        && cJSON_AddNumberToObject(json, "puzzle_most", s->review.most) != NULL
         && cJSON_AddBoolToObject(json, "review_check", s->review.check) != NULL
         && cJSON_AddBoolToObject(json, "review_taken", s->review.taken) != NULL
         && cJSON_AddNumberToObject(json, "play_color", s->play.color) != NULL

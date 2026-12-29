@@ -70,15 +70,15 @@ static int test_make(void) {
     moku_study s = { 0 };
     moku_books_find(&b, settings);
     moku_maker m = { 0 };
-    mu_check(moku_maker_takes(mistake) && !moku_maker_takes(t.root));
+    mu_check(moku_maker_takes(mistake, 5.0f) && !moku_maker_takes(t.root, 5.0f));
 
     // the mistake twice, as the list can have two moves of one position
-    moku_maker_start(&m, (moku_node*[]){ mistake, mistake }, 2, &t, &b, &s);
+    moku_maker_start(&m, (moku_node*[]){ mistake, mistake }, 2, 5.0f, 5, &t, &b, &s);
     mu_check(m.running && m.n == 1);
 
     // the second one turns out to be better than the first, and the last one to be close
     mu_check(think(&m, (float[]){ 2.0f, 2.6f, 0.0f }) == 3 && m.at == 1);
-    mu_check(moku_maker_finish(&m, &b) && !m.running && strcmp(m.message, "Added 1 to My mistakes") == 0);
+    mu_check(moku_maker_finish(&m, &b) && !m.running && strcmp(m.message, "Added 1") == 0);
     moku_books_find(&b, settings);
     mu_check(b.n == 1 && strcmp(b.list[0].name, MOKU_MISTAKES) == 0 && b.list[0].n == 1 && moku_books_open(&b, 0));
     mu_check(b.list[0].keys[0] == moku_puzzle_key_of(&mistake->parent->board, MOKU_BLACK));
@@ -121,19 +121,19 @@ static int test_make(void) {
     moku_puzzle_close(&p);
 
     // not again
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
-    mu_check(m.running && moku_maker_next(&m) == NULL && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0 to My mistakes, skipped 1 you have") == 0);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
+    mu_check(m.running && moku_maker_next(&m) == NULL && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0, skipped 1 you have") == 0);
 
     // and not after it was removed, which also removes the empty set
     mu_check(moku_study_drop(&s, b.list[0].keys[0]) || s.n == 1);
     mu_check(moku_books_open(&b, 0) && moku_books_cut(&b, 0) && b.n == 0);
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     mu_check(moku_maker_next(&m) == NULL && m.known == 1);
 
     // but it is when the whole set was removed, even if it was played
     moku_study_free(&s);
     moku_study_try(&s, moku_puzzle_key_of(&mistake->parent->board, MOKU_BLACK), false, 5, (int[MOKU_WAITS]){ 1, 3, 7, 14, 30 });
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     mu_check(moku_maker_next(&m) != NULL && m.known == 0);
     moku_maker_stop(&m, "");
     moku_study_free(&s);
@@ -144,11 +144,11 @@ static int test_make(void) {
     moku_node* both[] = { t.cursor, mistake };
     suggest(answer(&t, t.cursor->parent, 1000, 2.0f), &mistake->board, 0.0f, "gc");
     answer(&t, t.cursor, 1000, -9.0f);
-    moku_maker_start(&m, both, 2, &t, &b, &s);
-    mu_check(think(&m, (float[]){ 2.0f, 2.0f, 2.6f, 0.0f }) == 4 && moku_maker_finish(&m, &b) && strcmp(m.message, "Added 1 to My mistakes, skipped 1 repeated") == 0);
+    moku_maker_start(&m, both, 2, 5.0f, 5, &t, &b, &s);
+    mu_check(think(&m, (float[]){ 2.0f, 2.0f, 2.6f, 0.0f }) == 4 && moku_maker_finish(&m, &b) && strcmp(m.message, "Added 1, skipped 1 repeated") == 0);
     moku_books_find(&b, settings);
-    moku_maker_start(&m, both, 2, &t, &b, &s);
-    mu_check(think(&m, (float[]){ 2.0f, 2.6f, 0.0f }) == 3 && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0 to My mistakes, skipped 1 repeated, 1 you have") == 0);
+    moku_maker_start(&m, both, 2, 5.0f, 5, &t, &b, &s);
+    mu_check(think(&m, (float[]){ 2.0f, 2.6f, 0.0f }) == 3 && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0, skipped 1 repeated, 1 you have") == 0);
     moku_books_free(&b);
     moku_tree_free(&t);
     mu_end();
@@ -167,23 +167,23 @@ static int test_skip(void) {
     moku_analysis* before = mistake->parent->analysis;
     suggest(before, &mistake->board, 0.1f, "ce");
     suggest(before, &mistake->board, 0.1f, "ec");
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
-    mu_check(think(&m, (float[]){ 2.0f, 2.0f, 2.0f, 2.0f, 2.0f }) == 5 && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0 to My mistakes, skipped 1 unclear") == 0);
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
+    mu_check(think(&m, (float[]){ 2.0f, 2.0f, 2.0f, 2.0f, 2.0f }) == 5 && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0, skipped 1 unclear") == 0);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     mu_check(think(&m, (float[]){ -7.0f, -7.0f, -7.0f, -7.0f, -7.0f }) == 5 && !moku_maker_finish(&m, &b) && m.unclear == 1);
 
     // there is nowhere to save it
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     think(&m, (float[]){ 2.0f, 0.0f, 0.0f, 0.0f, 0.0f });
     mu_check(!moku_maker_finish(&m, &b) && strcmp(m.message, "Can't save the puzzles") == 0);
 
     // katago refuses all of the moves, so the one that was played is the best there is
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     for (moku_node* node; (node = moku_maker_next(&m)) != NULL;) node->refused = true;
     mu_check(!moku_maker_finish(&m, &b) && m.unclear == 1);
 
     // the game changes in the meantime
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     moku_tree_forget_analysis(&t);
     think(&m, (float[]){ 2.0f, 0.0f, 0.0f, 0.0f, 0.0f });
     mu_check(!moku_maker_finish(&m, &b) && m.unclear == 0);
@@ -193,7 +193,7 @@ static int test_skip(void) {
     mistake = play(&t);
     mistake->analysis->enough = 100;
     mistake->parent->analysis->enough = 100;
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     mu_check(moku_maker_next(&m) == m.sources[0].before);
     suggest(answer(&m.tree, m.sources[0].before, 1000, 1.0f), &mistake->board, 0.0f, "cc");
     mu_check(moku_maker_next(&m) == m.sources[0].before->first_child);
@@ -201,7 +201,7 @@ static int test_skip(void) {
     mu_check(moku_maker_next(&m) == NULL && !moku_maker_finish(&m, &b) && m.unclear == 1 && mistake->analysis->enough == 100);
 
     // or it is, with another best move than before
-    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    moku_maker_start(&m, &mistake, 1, 5.0f, 5, &t, &b, &s);
     suggest(answer(&m.tree, moku_maker_next(&m), 1000, 1.0f), &mistake->board, 0.0f, "fc");
     answer(&m.tree, moku_maker_next(&m), 1000, -9.0f);
     mu_check(moku_maker_next(&m)->point == at(&mistake->board, "fc") && m.n == 1);
@@ -209,12 +209,81 @@ static int test_skip(void) {
 
     // a small loss, and a pass as the best move
     mistake->analysis->lead = -2.9f;
-    mu_check(!moku_maker_takes(mistake));
+    mu_check(!moku_maker_takes(mistake, 5.0f));
     mistake->analysis->lead = -8.0f;
     mistake->parent->analysis->moves[0].point = MOKU_NO_POINT;
-    mu_check(!moku_maker_takes(mistake));
+    mu_check(!moku_maker_takes(mistake, 5.0f));
     moku_tree_free(&t);
     moku_books_free(&b);
+    mu_end();
+}
+
+// one that the player chose, without the limits
+static int test_one(void) {
+    mu_start();
+    moku_tree t;
+    moku_node* mistake = play(&t);
+    moku_books b = { 0 };
+    moku_maker m = { 0 };
+    moku_books_find(&b, settings);
+    while (b.n > 0) moku_books_remove(&b, 0);
+
+    // it lost 2 points, and 4 moves are right
+    moku_analysis* before = mistake->parent->analysis;
+    suggest(before, &mistake->board, 0.1f, "ce");
+    suggest(before, &mistake->board, 0.1f, "ec");
+    mistake->analysis->lead = 0.0f;
+    mu_check(!moku_maker_takes(mistake, 5.0f));
+    moku_maker_start_one(&m, mistake, &t);
+    mu_check(think(&m, (float[]){ 2.0f, 2.0f, 0.5f, 2.0f, 2.0f }) == 5 && moku_maker_finish(&m, &b) && strcmp(m.message, "Added it to My mistakes") == 0);
+    moku_books_find(&b, settings);
+    mu_check(moku_maker_has(mistake, &b) && moku_books_open(&b, 0));
+
+    // the move from the game is wrong, even when another one that lost as much is close
+    moku_puzzle p;
+    mu_check(moku_puzzle_open(&p, moku_books_puzzle(&b, 0)) && moku_puzzle_play(&p, at(&p.start->board, "cg"), 1.0) && p.close && !p.missed);
+    moku_puzzle_retry(&p);
+    mu_check(moku_puzzle_play(&p, at(&p.start->board, "gg"), 1.0) && !p.close && p.missed);
+    moku_puzzle_close(&p);
+
+    // it was as good as the best one
+    moku_maker_start_one(&m, mistake, &t);
+    mu_check(think(&m, (float[]){ 0.5f, 0.5f, 0.5f, 0.5f, 0.5f }) == 5 && !moku_maker_finish(&m, &b) && strncmp(m.message, "Not added", 9) == 0);
+    moku_books_free(&b);
+    moku_tree_free(&t);
+    mu_end();
+}
+
+static int test_limit(void) {
+    mu_start();
+    moku_tree t;
+    moku_node* mistake = play(&t);
+    moku_books b = { 0 };
+    moku_study s = { 0 };
+    moku_maker m = { 0 };
+    moku_books_find(&b, settings);
+    while (b.n > 0) moku_books_remove(&b, 0);
+    moku_tree_forward(&t);
+    moku_node* reply = t.cursor;
+    suggest(answer(&t, mistake, 1000, -8.0f), &mistake->board, 0.0f, "dc");
+    answer(&t, reply, 1000, 9.0f);
+    moku_node* both[] = { reply, mistake };
+
+    // the worst one uses up the only place
+    moku_maker_start(&m, both, 2, 5.0f, 1, &t, &b, &s);
+    mu_check(m.n == 2 && think(&m, (float[]){ -8.0f }) == 1 && moku_maker_finish(&m, &b) && strcmp(m.message, "Added 1, skipped 1 over the limit") == 0);
+    moku_books_find(&b, settings);
+    moku_review r = { 0 };
+    moku_review_start(&r, &t);
+    moku_review_options o = { .least = 5, .most = 3 };
+    mu_check(moku_review_update(&r, &t) && moku_maker_room(&r, &o, &b) == 2);
+    o.most = 1;
+    mu_check(moku_maker_room(&r, &o, &b) == 0);
+    moku_maker_start(&m, both, 2, 5.0f, 0, &t, &b, &s);
+    mu_check(moku_maker_next(&m) == NULL && !moku_maker_finish(&m, &b) && strcmp(m.message, "Added 0, skipped 1 you have, 1 over the limit") == 0);
+    moku_review_reset(&r);
+    moku_books_free(&b);
+    moku_tree_free(&t);
     mu_end();
 }
 
@@ -223,5 +292,7 @@ int main(void) {
     int failed = 0;
     failed += mu_run(test_make);
     failed += mu_run(test_skip);
+    failed += mu_run(test_one);
+    failed += mu_run(test_limit);
     return failed != 0;
 }

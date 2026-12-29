@@ -81,6 +81,7 @@ static int test_add(void) {
     moku_books_find(&b, settings);
     mu_check(b.n == 3 && strcmp(b.list[1].name, "mine") == 0 && b.list[1].n == 3 && !moku_books_cut(&b, 0) && moku_books_open(&b, 1));
     uint64_t last = b.list[1].keys[2];
+    mu_check(moku_books_has(&b, last) && !moku_books_has(&b, last + 1));
     mu_check(moku_books_cut(&b, 1) && b.open == 1 && b.list[1].n == 2 && b.list[1].keys[1] == last);
     mu_check(moku_books_cut(&b, 1) && b.list[1].n == 1 && strcmp(moku_books_puzzle(&b, 0), "(;SZ[5];B[aa])\n") == 0);
     mu_check(moku_books_cut(&b, 0) && b.n == 2 && b.open == -1);

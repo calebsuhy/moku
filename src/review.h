@@ -16,6 +16,8 @@ typedef struct moku_review_options {
     int mistakes; // how many to show, at most MOKU_MISTAKES_MAX
     bool check;   // whether to look at that many of each player's again, with MOKU_REVIEW_CHECK visits
     bool taken;   // whether to include moves that were taken back after moku stopped the player
+    int least;    // points a mistake has to lose for a puzzle, when all of them are added at once
+    int most;     // puzzles from one game then
 } moku_review_options;
 
 // start with { 0 }

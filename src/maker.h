@@ -3,6 +3,7 @@
 #define MOKU_MAKER_H
 
 #include <stdbool.h>
+#include <stdio.h>
 
 #include "books.h"
 #include "review.h"
@@ -27,19 +28,36 @@ typedef struct moku_maker {
     int n;
     int at;          // the one katago is looking at
     char game[256];  // what to call the game
+    float least;     // points a mistake has to lose
+    int room;        // how many more puzzles this game may have
+    bool one;        // whether the player chose the only one, so there are no limits
+    FILE* file;      // the puzzles so far, which go to the two below
+    char* text;
+    size_t size;
+    int added;
     int answers[MOKU_MISTAKES_MAX]; // the best moves so far, below 0 for white, as players often miss one again and again
     int n_answers;
     int known;       // how many were left out because there is a puzzle already, or one was taken out
     int unclear;     // because too many moves are right, or it wasn't that much of a mistake
     int repeated;    // because the same move is best in another one
+    int over;        // because there was no more room
     char message[128]; // how it went
 } moku_maker;
 
-// whether a mistake lost enough points for a puzzle
-bool moku_maker_takes(const moku_node* mistake);
+// whether a mistake can be a puzzle, and lost at least this many points
+bool moku_maker_takes(const moku_node* mistake, float least);
 
-// starts with these mistakes in t; b and s say which puzzles there are already
-void moku_maker_start(moku_maker* m, moku_node* const* mistakes, int n, const moku_tree* t, const moku_books* b, const moku_study* s);
+// whether there is a puzzle about the position before a mistake
+bool moku_maker_has(const moku_node* mistake, const moku_books* b);
+
+// how many more puzzles the game in a review may have
+int moku_maker_room(const moku_review* r, const moku_review_options* o, const moku_books* b);
+
+// starts with these mistakes in t, the worst first; b and s say which puzzles there are already
+void moku_maker_start(moku_maker* m, moku_node* const* mistakes, int n, float least, int room, const moku_tree* t, const moku_books* b, const moku_study* s);
+
+// starts with one that the player chose
+void moku_maker_start_one(moku_maker* m, moku_node* mistake, const moku_tree* t);
 
 // the position katago should look at next, for MOKU_REVIEW_CHECK visits, or NULL when it has seen all of them
 moku_node* moku_maker_next(moku_maker* m);

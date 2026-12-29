@@ -306,6 +306,16 @@ bool moku_books_open(moku_books* b, int i) {
     return true;
 }
 
+bool moku_books_has(const moku_books* b, uint64_t key) {
+    for (int i = 0; i < b->n; i++) {
+        for (size_t k = 0; k < b->list[i].n; k++) {
+            if (b->list[i].keys[k] == key) return true;
+        }
+    }
+
+    return false;
+}
+
 const char* moku_books_puzzle(const moku_books* b, size_t i) {
     return b->text + b->starts[i];
 }

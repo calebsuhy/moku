@@ -178,6 +178,15 @@ static void forget(moku_study* s, uint64_t key) {
     memmove(&s->list[i], &s->list[i + 1], (s->n - i) * sizeof(s->list[0]));
 }
 
+bool moku_study_return(moku_study* s, uint64_t key) {
+    if (!moku_study_dropped(s, key)) {
+        return true;
+    }
+    forget(s, key);
+
+    return save(s);
+}
+
 bool moku_study_reset(moku_study* s, const moku_book* book) {
     if (book == NULL) {
         s->n = 0;

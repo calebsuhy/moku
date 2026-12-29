@@ -84,7 +84,9 @@ A quick look at a move can be off by a few points, so "Double-check the biggest 
 
 The list also has the moves you took back after moku stopped you during a game, since those are mistakes too. They don't count in the points lost, and "Include moves I took back" leaves them out.
 
-"Add to puzzles" makes [puzzles](#puzzles) from the mistakes in the list that lost 5 points or more. KataGo first takes a closer look at every move that may be right, which takes a few seconds for each. moku skips a mistake when more than three moves are right, when a closer look shows that it lost less, and when the same move is best in another one.
+The + next to a mistake makes a [puzzle](#puzzles) from it, and turns into a tick once you have it. KataGo first takes a closer look at every move that may be right, which takes a few seconds. If the move from the game turns out to be about as good as the best one, there is no puzzle.
+
+"Add the worst" does this for the mistakes in the list, up to 5 for each game. It skips the ones that lost less than 5 points, have more than three right moves, or have the same best move as another one. The settings have both numbers.
 
 A review is saved in the game's file, with everything KataGo found, so it is all there when you open the game again. This makes the file larger, and other programs skip it. If the game was changed somewhere else, moku ignores the numbers that no longer fit.
 
@@ -102,7 +104,7 @@ Each set shows how many of its puzzles you have solved, and opens where you left
 
 The settings have those days, the speed of replies and solutions, and a button that clears all progress. moku keeps your progress in `progress.txt` next to its settings.
 
-The ones from your own games go in a set called "My mistakes". You only have to find one move, and every move within a point of the best is right. A move that loses less than 3 points doesn't count as a miss, so you can try again. After any other, moku says how many points it loses. "Show the solution" also plays how KataGo expects the game to go on. If a puzzle isn't a good one, "Remove puzzle" takes it out, and it won't be added again.
+The ones from your own games go in a set called "My mistakes". You only have to find one move, and every move within a point of the best is right. A move that loses less than 3 points doesn't count as a miss, so you can try again. After any other, moku says how many points it loses. "Show the solution" also plays how KataGo expects the game to go on. If a puzzle isn't a good one, "Remove puzzle" takes it out, and only the + adds it again.
 
 [Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
 

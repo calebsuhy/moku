@@ -92,8 +92,15 @@ static void draw_komi(float x, float y, double* komi) {
     *komi = (*komi < -150.0) ? -150.0 : (*komi > 150.0) ? 150.0 : *komi;
 }
 
-// two rows: when missed puzzles come back, and how fast the others move
-static void draw_puzzles(moku_settings_window* w, float x, float y, float width, float step, moku_study_options* o) {
+// three rows: which mistakes become puzzles, when missed ones come back, and how fast the others move
+static void draw_puzzles(moku_settings_window* w, float x, float y, float width, float step, moku_study_options* o, moku_review_options* review) {
+    moku_ui_text("Add mistakes of at least", x, y + 6.0f, 170.0f, MOKU_BODY, MOKU_MUTED);
+    moku_ui_number(&w->typing, (Rectangle){ x + 164.0f, y, 40.0f, height }, 2 + MOKU_WAITS, MOKU_MISTAKES_MAX, &review->least);
+    moku_ui_text("points, and at most", x + 214.0f, y + 6.0f, 140.0f, MOKU_BODY, MOKU_MUTED);
+    moku_ui_number(&w->typing, (Rectangle){ x + 346.0f, y, 40.0f, height }, 3 + MOKU_WAITS, MOKU_MISTAKES_MAX, &review->most);
+    moku_ui_text("from one game", x + 396.0f, y + 6.0f, 120.0f, MOKU_BODY, MOKU_MUTED);
+
+    y += step;
     moku_ui_check(x, y + 5.0f, "Bring missed puzzles back after", &o->again);
     if (!o->again) GuiDisable();
     for (int i = 0; i < MOKU_WAITS; i++) {
@@ -118,8 +125,8 @@ static void draw_puzzles(moku_settings_window* w, float x, float y, float width,
 void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     static const int sizes[] = { 19, 13, 9 };
     float screen = (float)GetScreenHeight();
-    float step = fminf(row, (screen - 224.0f) / 9.0f); // closer together when the window is small
-    Rectangle r = draw_window(560.0f, 224.0f + 9.0f * step);
+    float step = fminf(row, (screen - 224.0f) / 10.0f); // closer together when the window is small
+    Rectangle r = draw_window(560.0f, 224.0f + 10.0f * step);
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
     float control = x + indent;
@@ -152,9 +159,9 @@ void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     y += step + 8.0f;
     moku_ui_title("Puzzles", x, y, width, MOKU_BODY, MOKU_TEXT);
     y += 24.0f;
-    draw_puzzles(w, x, y, width, step, &s->study);
+    draw_puzzles(w, x, y, width, step, &s->study, &s->review);
 
-    y += 2.0f * step + 8.0f;
+    y += 3.0f * step + 8.0f;
     moku_ui_title("Moves", x, y, width, MOKU_BODY, MOKU_TEXT);
     y += 24.0f;
     moku_ui_check(x, y + 5.0f, "Animations", &s->animate);

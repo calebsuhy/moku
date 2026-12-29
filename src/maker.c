@@ -9,7 +9,6 @@
 #include <string.h>
 
 // points a move can lose
-#define MISTAKE 5.0f // from here on it makes a puzzle
 #define RIGHT 1.0f   // up to here it counts as right
 #define CLOSE 3.0f   // up to here it doesn't count as wrong
 
@@ -24,20 +23,35 @@ typedef struct branch {
     const moku_suggestion* guess; // or else what it thought before
 } branch;
 
-bool moku_maker_takes(const moku_node* mistake) {
-    return moku_analysis_lost(mistake) >= MISTAKE && mistake->point != MOKU_NO_POINT && mistake->parent->board.to_move == mistake->color
+bool moku_maker_takes(const moku_node* mistake, float least) {
+    return moku_analysis_lost(mistake) >= least && mistake->point != MOKU_NO_POINT && mistake->parent->board.to_move == mistake->color
         && mistake->parent->analysis->n_moves > 0 && mistake->parent->analysis->moves[0].point != MOKU_NO_POINT;
 }
 
-// whether there is a puzzle about this position already, or one was taken out of its set
-static bool is_known(const moku_board* board, const moku_books* b, const moku_study* s) {
-    uint64_t key = moku_puzzle_key_of(board, board->to_move);
-    bool known = moku_study_dropped(s, key);
-    for (int i = 0; i < b->n; i++) {
-        for (size_t k = 0; k < b->list[i].n; k++) known = known || b->list[i].keys[k] == key;
+static uint64_t key(const moku_node* mistake) {
+    return moku_puzzle_key_of(&mistake->parent->board, mistake->color);
+}
+
+bool moku_maker_has(const moku_node* mistake, const moku_books* b) {
+    return moku_books_has(b, key(mistake));
+}
+
+// whether an earlier one in the list is about the same position
+static bool is_double(moku_node* const* mistakes, int i) {
+    for (int k = 0; k < i; k++) {
+        if (mistakes[k]->parent == mistakes[i]->parent) return true;
     }
 
-    return known;
+    return false;
+}
+
+int moku_maker_room(const moku_review* r, const moku_review_options* o, const moku_books* b) {
+    moku_node* mistakes[MOKU_MISTAKES_MAX];
+    int n = moku_review_mistakes(r, &(moku_review_options){ .mistakes = MOKU_MISTAKES_MAX, .taken = true }, MOKU_EMPTY, mistakes);
+    int room = o->most;
+    for (int i = 0; i < n; i++) room -= !is_double(mistakes, i) && moku_maker_has(mistakes[i], b);
+
+    return (room > 0) ? room : 0;
 }
 
 // adds node with its analysis to the tree
@@ -73,63 +87,62 @@ static bool is_new_answer(moku_maker* m, int color, int point) {
     return true;
 }
 
-void moku_maker_start(moku_maker* m, moku_node* const* mistakes, int n, const moku_tree* t, const moku_books* b, const moku_study* s) {
+// gets ready for the mistakes in t
+static void begin(moku_maker* m, const moku_tree* t) {
     moku_maker_stop(m, "");
-    m->n = 0;
-    m->at = 0;
-    m->known = 0;
-    m->unclear = 0;
-    m->repeated = 0;
-    m->n_answers = 0;
+    *m = (moku_maker){ 0 };
     name_game(m->game, sizeof(m->game), t);
-    m->running = moku_tree_init(&m->tree, t->root->board.n);
+    m->file = open_memstream(&m->text, &m->size);
+    m->running = moku_tree_init(&m->tree, t->root->board.n) && m->file != NULL;
     if (m->running) m->tree.root->props = t->root->props; // the rules and komi
+    else moku_maker_stop(m, "There is no memory for that");
+}
 
-    for (int i = 0; m->running && i < n; i++) {
-        const moku_node* before = mistakes[i]->parent;
-        bool again = false; // whether another move in the same position is in the list
-        for (int k = 0; k < i; k++) again = again || (mistakes[k]->parent == before && moku_maker_takes(mistakes[k]));
-        if (again || !moku_maker_takes(mistakes[i])) continue;
-        if (is_known(&before->board, b, s)) {
-            m->known++;
-            is_new_answer(m, before->board.to_move, before->analysis->moves[0].point);
+static void add_source(moku_maker* m, const moku_node* mistake) {
+    if (!m->running) {
+        return;
+    }
+    m->tree.cursor = m->tree.root;
+    bool ok = copy(&m->tree, mistake->parent, false);
+    moku_source* source = &m->sources[m->n++];
+    *source = (moku_source){ .before = m->tree.cursor, .last = mistake->parent->point };
+    for (const moku_node* node = mistake; node != NULL; node = node->parent) source->number += node->color != MOKU_EMPTY;
+    if (!ok || !copy(&m->tree, mistake, true)) moku_maker_stop(m, "There is no memory for that");
+}
+
+void moku_maker_start(moku_maker* m, moku_node* const* mistakes, int n, float least, int room, const moku_tree* t, const moku_books* b, const moku_study* s) {
+    begin(m, t);
+    m->least = least;
+    m->room = room;
+    for (int i = 0; i < n; i++) {
+        if (!moku_maker_takes(mistakes[i], least) || is_double(mistakes, i)) continue;
+        if (!moku_maker_has(mistakes[i], b) && !moku_study_dropped(s, key(mistakes[i]))) {
+            add_source(m, mistakes[i]);
             continue;
         }
-        m->tree.cursor = m->tree.root;
-        bool ok = copy(&m->tree, before, false);
-        moku_source* source = &m->sources[m->n++];
-        *source = (moku_source){ .before = m->tree.cursor, .last = before->point };
-        for (const moku_node* node = mistakes[i]; node != NULL; node = node->parent) source->number += node->color != MOKU_EMPTY;
-        if (!ok || !copy(&m->tree, mistakes[i], true)) moku_maker_stop(m, "There is no memory for that");
+        m->known++;
+        is_new_answer(m, mistakes[i]->color, mistakes[i]->parent->analysis->moves[0].point);
     }
 }
 
+void moku_maker_start_one(moku_maker* m, moku_node* mistake, const moku_tree* t) {
+    begin(m, t);
+    m->least = RIGHT;
+    m->room = 1;
+    m->one = true;
+    if (moku_maker_takes(mistake, m->least)) add_source(m, mistake);
+}
+
 // adds the moves that may be better, if it is still a mistake
-static void add_moves(moku_tree* t, moku_source* source) {
+static void add_moves(moku_tree* t, moku_source* source, float least) {
     source->ready = true;
     const moku_node* played = source->before->first_child;
     const moku_analysis* a = source->before->analysis;
-    for (int i = 0; moku_maker_takes(played) && i < a->n_moves; i++) {
+    for (int i = 0; moku_maker_takes(played, least) && i < a->n_moves; i++) {
         if (a->moves[i].lost >= CLOSE || a->moves[i].point == MOKU_NO_POINT || a->moves[i].point == played->point) continue;
         t->cursor = source->before;
         moku_tree_play(t, played->color, a->moves[i].point);
     }
-}
-
-moku_node* moku_maker_next(moku_maker* m) {
-    for (; m->at < m->n; m->at++) {
-        moku_source* source = &m->sources[m->at];
-        moku_node* node = source->before;
-        while (node != NULL && !moku_review_lacks(node, MOKU_REVIEW_CHECK)) {
-            if (node == source->before->first_child && !source->ready) add_moves(&m->tree, source);
-            node = moku_tree_walk(node, source->before);
-        }
-        if (node != NULL) {
-            return node;
-        }
-    }
-
-    return NULL;
 }
 
 // the points color is ahead by
@@ -171,7 +184,7 @@ static void write_branch(const branch* move, const moku_node* before, bool best,
     fputs((color == MOKU_BLACK) ? "\n(;B" : "\n(;W", file);
     write_point(&before->board, move->point, file);
     if (move->lost <= RIGHT) fputs("TE[1]", file);
-    else if (move->lost < CLOSE) fputs(MOKU_CLOSE "[1]", file);
+    else if (move->lost < CLOSE && !move->played) fputs(MOKU_CLOSE "[1]", file); // the puzzle is about the mistake, so that is wrong
     if (best) fputs("C[This is the best move.]", file);
     else if (move->lost <= RIGHT) fputs("C[This is about as good as the best move.]", file);
     else if (move->played) fprintf(file, "C[This was played in the game, and lost %.1f points.]", move->lost);
@@ -187,8 +200,9 @@ static void write_branch(const branch* move, const moku_node* before, bool best,
     fputc(')', file);
 }
 
-// writes the puzzle for the position before a mistake, or counts why not and returns false
-static bool write_puzzle(moku_maker* m, const moku_source* source, FILE* file) {
+// writes the puzzle for the position before a mistake, or counts why not
+static void write_puzzle(moku_maker* m, const moku_source* source) {
+    FILE* file = m->file;
     const moku_node* before = source->before;
     int color = before->board.to_move;
     const moku_node* played = before->first_child;
@@ -205,11 +219,11 @@ static bool write_puzzle(moku_maker* m, const moku_source* source, FILE* file) {
     for (int i = 0; i < n; i++) {
         moves[i].lost = best - gain(moves[i].after, color);
         right += moves[i].lost <= RIGHT;
-        lost = lost || (moves[i].played && moves[i].lost >= MISTAKE);
+        lost = lost || (moves[i].played && moves[i].lost > RIGHT && moves[i].lost >= m->least);
     }
-    if (!lost || right > RIGHT_MAX) {
+    if (!lost || (right > RIGHT_MAX && !m->one)) {
         m->unclear++;
-        return false;
+        return;
     }
     for (int i = 0; i < before->analysis->n_moves; i++) {
         const moku_suggestion* move = &before->analysis->moves[i];
@@ -220,7 +234,7 @@ static bool write_puzzle(moku_maker* m, const moku_source* source, FILE* file) {
     qsort(moves, (size_t)n, sizeof(moves[0]), compare);
     if (!is_new_answer(m, color, moves[0].point)) {
         m->repeated++;
-        return false;
+        return;
     }
 
     fprintf(file, "(;GM[1]FF[4]CA[UTF-8]SZ[%d]", before->board.n);
@@ -236,43 +250,60 @@ static bool write_puzzle(moku_maker* m, const moku_source* source, FILE* file) {
     fputs(".]", file);
     for (int i = 0; i < n; i++) write_branch(&moves[i], before, i == 0, file);
     fputs(")\n", file);
+    m->added++;
+}
 
-    return true;
+moku_node* moku_maker_next(moku_maker* m) {
+    for (; m->at < m->n && m->added < m->room; m->at++) {
+        moku_source* source = &m->sources[m->at];
+        moku_node* node = source->before;
+        while (node != NULL && !moku_review_lacks(node, MOKU_REVIEW_CHECK)) {
+            if (node == source->before->first_child && !source->ready) add_moves(&m->tree, source, m->least);
+            node = moku_tree_walk(node, source->before);
+        }
+        if (node != NULL) {
+            return node;
+        }
+        write_puzzle(m, source);
+    }
+
+    return NULL;
 }
 
 bool moku_maker_finish(moku_maker* m, moku_books* b) {
-    char* text = NULL;
-    size_t size = 0;
-    FILE* file = open_memstream(&text, &size);
-    int added = 0;
-    for (int i = 0; file != NULL && i < m->n; i++) {
-        added += write_puzzle(m, &m->sources[i], file);
-    }
-    bool ok = file != NULL && !ferror(file);
-    if (file != NULL) ok = fclose(file) == 0 && ok;
-    ok = ok && (added == 0 || moku_books_append(b, MOKU_MISTAKES, text));
-    free(text);
+    bool ok = fflush(m->file) == 0 && !ferror(m->file) && (m->added == 0 || moku_books_append(b, MOKU_MISTAKES, m->text));
+    m->over = m->n - m->at;
     moku_maker_stop(m, "Can't save the puzzles");
     if (!ok) {
         return false;
     }
+    if (m->one) {
+        snprintf(m->message, sizeof(m->message), (m->added > 0) ? "Added it to " MOKU_MISTAKES : "Not added, as it was about as good as the best move");
+        return m->added > 0;
+    }
 
     // such as "Added 4, skipped 2 unclear, 1 repeated"
-    const int counts[] = { m->unclear, m->repeated, m->known };
-    static const char* const names[] = { "unclear", "repeated", "you have" };
-    int length = snprintf(m->message, sizeof(m->message), "Added %d to %s", added, MOKU_MISTAKES);
+    const int counts[] = { m->unclear, m->repeated, m->known, m->over };
+    static const char* const names[] = { "unclear", "repeated", "you have", "over the limit" };
+    int length = snprintf(m->message, sizeof(m->message), "Added %d", m->added);
     bool first = true;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         if (counts[i] == 0) continue;
         length += snprintf(m->message + length, sizeof(m->message) - (size_t)length, "%s%d %s", first ? ", skipped " : ", ", counts[i], names[i]);
         first = false;
     }
 
-    return added > 0;
+    return m->added > 0;
 }
 
 void moku_maker_stop(moku_maker* m, const char* message) {
+    if (m->file != NULL) fclose(m->file);
+    free(m->text);
     moku_tree_free(&m->tree);
+    m->file = NULL;
+    m->text = NULL;
+    m->n = 0;
+    m->at = 0;
     m->running = false;
     snprintf(m->message, sizeof(m->message), "%s", message);
 }

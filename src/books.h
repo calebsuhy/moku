@@ -47,6 +47,9 @@ bool moku_books_cut(moku_books* b, size_t i);
 // makes set i the open one, closing the other; false when it can't be read
 bool moku_books_open(moku_books* b, int i);
 
+// whether any of the sets has the puzzle with this key
+bool moku_books_has(const moku_books* b, uint64_t key);
+
 // the text that puzzle i of the open set starts at
 const char* moku_books_puzzle(const moku_books* b, size_t i);
 

@@ -69,6 +69,9 @@ bool moku_study_drop(moku_study* s, uint64_t key);
 // whether that was the last thing that happened to it
 bool moku_study_dropped(const moku_study* s, uint64_t key);
 
+// forgets that it was
+bool moku_study_return(moku_study* s, uint64_t key);
+
 // whether to practice a set: what was chosen for it, or else whether it was started
 bool moku_study_uses(const moku_study* s, const moku_book* book);
 

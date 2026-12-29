@@ -434,6 +434,7 @@ static void draw_controls(app* m, const moku_analysis* a) {
         m->panel.waiting = m->analyst.on && !hidden(m) && m->engine.state == MOKU_ENGINE_READY && !m->tree.cursor->refused;
         m->panel.blocked = m->blocked;
         m->panel.review = &m->review;
+        m->panel.report.books = &m->panel.shelf.books;
         m->panel.report.making = m->maker.running;
         m->panel.report.note = m->maker.message;
         m->panel.play = &m->play;
@@ -522,11 +523,17 @@ static void make_puzzles(app* m) {
         moku_maker_stop(&m->maker, "");
         return;
     }
-    find_sets(m);
-    moku_node* mistakes[MOKU_MISTAKES_MAX];
-    int n = moku_review_mistakes(&m->review, &m->settings.review, m->panel.report.player, mistakes);
-    moku_maker_start(&m->maker, mistakes, n, &m->tree, &s->books, &s->study);
+    const moku_review_options* o = &m->settings.review;
+    moku_node* one = m->panel.report.one;
     m->analyst.on = true;
+    if (one != NULL) {
+        moku_study_return(&s->study, moku_puzzle_key_of(&one->parent->board, one->color)); // if it was taken out before
+        moku_maker_start_one(&m->maker, one, &m->tree);
+        return;
+    }
+    moku_node* mistakes[MOKU_MISTAKES_MAX];
+    int n = moku_review_mistakes(&m->review, o, m->panel.report.player, mistakes);
+    moku_maker_start(&m->maker, mistakes, n, (float)o->least, moku_maker_room(&m->review, o, &s->books), &m->tree, &s->books, &s->study);
 }
 
 // has katago look at the moves in those puzzles, and adds them when it is done; returns whether it is still at it
@@ -555,7 +562,7 @@ static bool update_maker(app* m) {
 // finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
 static void update_puzzles(app* m) {
     moku_shelf* s = &m->panel.shelf;
-    if (m->panel.tab == MOKU_TAB_PUZZLES || m->window.reset) find_sets(m);
+    if (m->panel.tab == MOKU_TAB_PUZZLES || m->panel.tab == MOKU_TAB_REVIEW || m->window.reset) find_sets(m);
     if (m->window.reset) moku_shelf_reset(s);
     m->window.reset = false;
     moku_dialog_poll(&m->adding);
@@ -583,6 +590,7 @@ static void follow_up(app* m) {
     m->panel.report.start = false;
     if (m->panel.report.add) make_puzzles(m);
     m->panel.report.add = false;
+    m->panel.report.one = NULL;
     if (m->panel.accept && m->score.node != NULL) {
         moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
         m->play.settled = true;

@@ -155,6 +155,13 @@ void moku_ui_choice(Rectangle r, const char* names, int* chosen) {
     GuiToggleGroup((Rectangle){ r.x + 2.0f, r.y + 2.0f, width, r.height - 4.0f }, names, chosen);
 }
 
+void moku_ui_tick(float x, float y, Color color) {
+    Vector2 tick[] = { { x + 4.2f, y + 8.4f }, { x + 7.0f, y + 11.2f }, { x + 11.9f, y + 5.2f } };
+    DrawLineEx(tick[0], tick[1], 2.0f, color);
+    DrawLineEx(tick[1], tick[2], 2.0f, color);
+    for (int i = 0; i < 3; i++) DrawCircleV(tick[i], 1.0f, color);
+}
+
 void moku_ui_check(float x, float y, const char* label, bool* value) {
     Rectangle box = { x, y, 16.0f, 16.0f };
     GuiCheckBox(box, label, value);
@@ -164,10 +171,7 @@ void moku_ui_check(float x, float y, const char* label, bool* value) {
         DrawRectangleRoundedLinesEx((Rectangle){ x + 1.0f, y + 1.0f, 14.0f, 14.0f }, 0.5f, 6, 1.0f, off ? MOKU_LINE : MOKU_FAINT);
         return;
     }
-    Vector2 tick[] = { { x + 4.2f, y + 8.4f }, { x + 7.0f, y + 11.2f }, { x + 11.9f, y + 5.2f } };
-    DrawLineEx(tick[0], tick[1], 2.0f, MOKU_ON_ACCENT);
-    DrawLineEx(tick[1], tick[2], 2.0f, MOKU_ON_ACCENT);
-    for (int i = 0; i < 3; i++) DrawCircleV(tick[i], 1.0f, MOKU_ON_ACCENT);
+    moku_ui_tick(x, y, MOKU_ON_ACCENT);
 }
 
 bool moku_ui_button(Rectangle r, const char* text, bool main) {
