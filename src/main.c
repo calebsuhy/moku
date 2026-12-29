@@ -269,7 +269,7 @@ static void read_keys(app* m) {
     if (on_board(m) != NULL) {
         bool over = s->puzzle.state == MOKU_PUZZLE_SOLVED || s->puzzle.state == MOKU_PUZZLE_SHOWN;
         bool enter = IsKeyPressed(KEY_ENTER);
-        if (enter && over && s->at + 1 < s->books.list[s->books.open].n) moku_shelf_go(s, s->at + 1);
+        if (enter && over && s->at + 1 < moku_shelf_count(s)) moku_shelf_go(s, s->at + 1);
         else if (enter && s->puzzle.state == MOKU_PUZZLE_WRONG) moku_puzzle_retry(&s->puzzle);
         return; // the others are for the game
     }
@@ -499,14 +499,14 @@ static void follow_match(app* m) {
 // adds the puzzles at path to the sets
 static void add_set(app* m, const char* path) {
     moku_shelf_close(&m->panel.shelf); // to see it in the list
-    if (moku_books_add(&m->panel.shelf.books, path)) moku_books_find(&m->panel.shelf.books, m->settings_path);
+    if (moku_books_add(&m->panel.shelf.books, path)) moku_shelf_find(&m->panel.shelf, m->settings_path);
 }
 
 // finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
 static void update_puzzles(app* m) {
     moku_shelf* s = &m->panel.shelf;
     if (m->panel.tab == MOKU_TAB_PUZZLES && !m->looked) {
-        moku_books_find(&s->books, m->remember ? m->settings_path : "");
+        moku_shelf_find(s, m->remember ? m->settings_path : "");
         m->looked = true;
     }
     moku_dialog_poll(&m->adding);
@@ -514,6 +514,7 @@ static void update_puzzles(app* m) {
     if (m->adding.state == MOKU_DIALOG_FAILED) snprintf(s->books.message, sizeof(s->books.message), "Install zenity or kdialog to choose files, or drop one here");
     if (m->adding.state != MOKU_DIALOG_OPEN) m->adding.state = MOKU_DIALOG_CLOSED;
     if (on_board(m) != NULL && moku_puzzle_update(&s->puzzle, GetTime())) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0);
+    moku_shelf_update(s);
 }
 
 // does what was asked for; after drawing, since a dialog on a mac doesn't return until it is closed
@@ -672,8 +673,7 @@ int main(int argc, char** argv) {
     moku_dialog_stop(&m.adding);
     moku_engine_stop(&m.engine);
     moku_panel_reset(&m.panel);
-    moku_shelf_close(&m.panel.shelf);
-    moku_books_free(&m.panel.shelf.books);
+    moku_shelf_free(&m.panel.shelf);
     moku_review_reset(&m.review);
     moku_tree_free(&m.tree);
     moku_sound_shutdown();

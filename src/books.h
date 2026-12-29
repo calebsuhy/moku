@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "dialog.h"
 
@@ -12,6 +13,7 @@
 typedef struct moku_book {
     char name[MOKU_NAME_MAX]; // of its file, without the ending
     size_t n;                 // puzzles in it
+    uint64_t* keys;           // of each, from moku_puzzle_key, or 0 for one that can't be read
 } moku_book;
 
 // start with { 0 }

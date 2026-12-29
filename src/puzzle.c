@@ -2,6 +2,8 @@
 #include "sgf.h"
 
 #include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define ANSWER 0.5 // seconds until a move is answered
@@ -73,6 +75,63 @@ bool moku_puzzle_open(moku_puzzle* p, const char* text) {
     p->tree.cursor = p->start;
 
     return true;
+}
+
+// turns the point at text, unless it is a pass
+static void turn(char* text, int n, int way) {
+    int col = text[0] - 'a';
+    int row = text[1] - 'a';
+    if (col < 0 || col >= n || row < 0 || row >= n) {
+        return;
+    }
+    if (way & 1) col = n - 1 - col;
+    if (way & 2) row = n - 1 - row;
+    text[0] = (char)('a' + ((way & 4) ? row : col));
+    text[1] = (char)('a' + ((way & 4) ? col : row));
+}
+
+// turns every point in the text of a game on n lines; false when it has something else than single points
+static bool turn_all(char* text, int n, int way) {
+    char* p = text;
+    while (*p != '\0') {
+        size_t length = strspn(p, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        char id[8];
+        snprintf(id, sizeof(id), " %.*s ", (length < 4) ? (int)length : 4, p);
+        bool points = length > 0 && strstr(" B W AB AW AE TR SQ CR MA SL LB DD VW AR LN TB TW ", id) != NULL;
+        p += (length > 0) ? length : 1;
+        while (length > 0 && *(p += strspn(p, " \t\r\n")) == '[') {
+            char* value = ++p;
+            while (*p != '\0' && *p != ']') p += (*p == '\\' && p[1] != '\0') ? 2 : 1;
+            bool single = p - value == 2 || (strcmp(id, " LB ") == 0 && p - value > 2);
+            if (points && single) turn(value, n, way);
+            else if (points && p != value) return false; // two corners of a rectangle, or the ends of a line
+            if (*p != '\0') p++;
+        }
+    }
+
+    return true;
+}
+
+bool moku_puzzle_open_turned(moku_puzzle* p, const char* text, int way) {
+    if (!moku_puzzle_open(p, text) || way == 0) {
+        return p->start != NULL;
+    }
+    size_t starts[2] = { 0, strlen(text) }; // of the game after this one, or the end
+    moku_sgf_games(text, starts, 2);
+    char* copy = calloc(starts[1] + 1, 1);
+    if (copy != NULL) memcpy(copy, text, starts[1]);
+    if (copy != NULL && turn_all(copy, p->start->board.n, way)) {
+        moku_puzzle_close(p);
+        moku_puzzle_open(p, copy);
+    }
+    free(copy);
+
+    return p->start != NULL;
+}
+
+uint64_t moku_puzzle_key(const moku_puzzle* p) {
+    uint64_t facts = (uint64_t)(p->start->board.n * 2 + (p->color == MOKU_WHITE));
+    return (p->start->board.hash ^ facts) * 0x100000001b3; // fnv
 }
 
 void moku_puzzle_close(moku_puzzle* p) {

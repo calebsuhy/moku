@@ -120,11 +120,44 @@ static int test_marks(void) {
     mu_end();
 }
 
+// the same puzzle in all 8 ways
+static int test_turned(void) {
+    mu_start();
+    const char* text = "(;SZ[5]C[Black at [aa\\] is AB[aa\\]]AB[aa][ba]\n[ab]AW[ca]LB[ca:aa][ea:x]TR[cb];B[bb];W[];B[dc]TE[1];W[tt])(;SZ[9]AB[aa])";
+    moku_puzzle p, q;
+    mu_check(moku_puzzle_open(&p, text));
+    for (int way = 0; way < 8; way++) {
+        mu_check(moku_puzzle_open_turned(&q, text, way) && q.start->board.n == 5);
+        const moku_node* a = p.start;
+        const moku_node* b = q.start;
+        for (; a != NULL && b != NULL; a = a->first_child, b = b->first_child) {
+            for (int i = 0; i < 25; i++) {
+                int col = (way & 1) ? 4 - i % 5 : i % 5;
+                int row = (way & 2) ? 4 - i / 5 : i / 5;
+                int to = (way & 4) ? moku_board_point(&b->board, row, col) : moku_board_point(&b->board, col, row);
+                mu_check(a->board.cells[moku_board_point(&a->board, i % 5, i / 5)] == b->board.cells[to]);
+            }
+        }
+        mu_check(a == NULL && b == NULL && strcmp(moku_tree_prop(q.start, "C")->values->text, moku_tree_prop(p.start, "C")->values->text) == 0);
+        mu_check(strcmp(moku_tree_prop(q.start, "LB")->values->text + 2, ":aa") == 0);
+        mu_check((moku_puzzle_key(&q) == moku_puzzle_key(&p)) == (way == 0));
+        moku_puzzle_close(&q);
+    }
+    moku_puzzle_close(&p);
+
+    // these stay as they are
+    mu_check(moku_puzzle_open_turned(&q, "(;SZ[5]AB[aa:bb];W[cc])", 3) && q.start->board.cells[moku_board_point(&q.start->board, 0, 0)] == MOKU_BLACK);
+    moku_puzzle_close(&q);
+    mu_check(!moku_puzzle_open_turned(&q, "(;SZ[5])", 3) && !moku_puzzle_open_turned(&q, "", 1));
+    mu_end();
+}
+
 int main(void) {
     int failed = 0;
     failed += mu_run(test_solve);
     failed += mu_run(test_wrong);
     failed += mu_run(test_show);
     failed += mu_run(test_marks);
+    failed += mu_run(test_turned);
     return failed != 0;
 }

@@ -21,6 +21,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
 | `puzzle` | plays one puzzle: answers from the lines in its file, and tells right moves from wrong ones | `sgf`, `tree` |
 | `books` | the sets of puzzles in their folder: finds, adds, and opens them | `io`, `puzzle`, `sgf`, `dialog` |
+| `study` | which puzzles were solved or missed, when they are due again, and what to practice | `books`, `io`, `dialog` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
@@ -33,7 +34,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
 | `report` | draws the review tab | `ui`, `font`, `render`, `review`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
-| `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `puzzle`, `sgf` |
+| `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `puzzle`, `study`, `sgf` |
 | `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `shelf`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
@@ -95,6 +96,8 @@ A bad move is found the same way as in a review, by comparing the lead before an
 A puzzle has a tree of its own, apart from the game's, so nothing done there can change the game. Its moves are the ones in the file. A move leads to the solution when a position that is marked as solved comes after it, and every such move counts as right. Other moves are added to the tree when they are played, where nothing marked can follow, so they need no rule of their own. The other side takes the first answer that still leads to the solution, or after a wrong move the first one there is.
 
 A set is one file with many games. Only the open set is kept in memory, as text with the place where each puzzle begins, and a puzzle is parsed when it is shown. Adding a set copies the puzzles that can be read, so one broken file in a folder doesn't matter.
+
+Progress is kept by what a puzzle is instead of where it is: its key is made from the stones and who plays first, so it stays the same when a set is renamed or gets more puzzles. That is why all sets are read once when the tab is first opened. Practice turns the text of a puzzle before it is parsed, so everything after that works on a normal puzzle, and progress always uses the key of the puzzle as it is in the file.
 
 ## Reviewing
 

@@ -90,11 +90,35 @@ static void close_book(moku_books* b) {
     b->open = -1;
 }
 
-void moku_books_find(moku_books* b, const char* settings) {
+static void close_all(moku_books* b) {
     close_book(b);
+    for (int i = 0; i < b->n; i++) free(b->list[i].keys);
     free(b->list);
     b->list = NULL;
     b->n = 0;
+}
+
+// counts the puzzles in the open set and finds their keys; false when out of memory
+static bool find_keys(moku_books* b) {
+    moku_book* book = &b->list[b->open];
+    if (book->keys != NULL) {
+        return true;
+    }
+    book->keys = calloc(book->n, sizeof(book->keys[0]));
+    for (size_t i = 0; book->keys != NULL && i < book->n; i++) {
+        moku_puzzle p;
+        if (!moku_puzzle_open(&p, moku_books_puzzle(b, i))) {
+            continue;
+        }
+        book->keys[i] = moku_puzzle_key(&p);
+        moku_puzzle_close(&p);
+    }
+
+    return book->keys != NULL;
+}
+
+void moku_books_find(moku_books* b, const char* settings) {
+    close_all(b);
     const char* slash = strrchr(settings, '/');
     int length = (slash != NULL) ? snprintf(b->folder, sizeof(b->folder), "%.*s/puzzles", (int)(slash - settings), settings) : 0;
     if (length <= 0 || (size_t)length >= sizeof(b->folder)) {
@@ -102,11 +126,12 @@ void moku_books_find(moku_books* b, const char* settings) {
         return;
     }
     b->n = list_files(b->folder, &b->list);
+    int kept = 0;
     for (int i = 0; i < b->n; i++) {
-        char* text = read_file(b->folder, b->list[i].name);
-        if (text != NULL) b->list[i].n = moku_sgf_games(text, NULL, 0);
-        free(text);
+        if (moku_books_open(b, i)) b->list[kept++] = b->list[i]; // leave out the ones that can't be read
     }
+    b->n = kept;
+    close_book(b);
 }
 
 // a text that grows
@@ -212,8 +237,17 @@ bool moku_books_open(moku_books* b, int i) {
         return false;
     }
     moku_sgf_games(b->text, b->starts, n);
-    b->list[i].n = n;
     b->open = i;
+    if (b->list[i].n != n) { // it is new, or the file changed
+        free(b->list[i].keys);
+        b->list[i].keys = NULL;
+        b->list[i].n = n;
+    }
+    if (!find_keys(b)) {
+        b->list[i].n = 0;
+        close_book(b);
+        return false;
+    }
 
     return true;
 }
@@ -223,7 +257,6 @@ const char* moku_books_puzzle(const moku_books* b, size_t i) {
 }
 
 void moku_books_free(moku_books* b) {
-    close_book(b);
-    free(b->list);
+    close_all(b);
     *b = (moku_books){ .open = -1 };
 }

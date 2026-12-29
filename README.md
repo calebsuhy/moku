@@ -94,6 +94,8 @@ Play the whole line: moku answers from the file until the puzzle is solved. Afte
 
 moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
 
+Each set shows how many of its puzzles you have solved, and opens where you left off. "Practice" gives you 10 puzzles: first the ones you missed that are due again, then new ones from the sets you have started. It hides which set a puzzle is from, and turns or mirrors the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right. moku keeps this in `progress.txt` next to its settings.
+
 [Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
 
 ## Counting

@@ -3,6 +3,7 @@
 #define MOKU_PUZZLE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "tree.h"
 
@@ -27,6 +28,13 @@ typedef struct moku_puzzle {
 
 // reads the first game in text; false when it can't be read or has no moves, and p is empty then
 bool moku_puzzle_open(moku_puzzle* p, const char* text);
+
+// the same, with the board turned or mirrored in one of 8 ways, where 0 leaves it as it is; one with
+// rectangles or lines isn't turned
+bool moku_puzzle_open_turned(moku_puzzle* p, const char* text, int way);
+
+// a number for the position and whose turn it is, to know the puzzle again wherever it is
+uint64_t moku_puzzle_key(const moku_puzzle* p);
 
 // frees everything and leaves p empty
 void moku_puzzle_close(moku_puzzle* p);
