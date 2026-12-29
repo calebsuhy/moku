@@ -69,7 +69,7 @@ static moku_match_action draw_options(const moku_match* m, Rectangle row, moku_p
 // after a bad move
 static moku_match_action draw_bad(Rectangle row, const moku_play* p) {
     static const char* const looks[] = {
-        "Look at why, or try to find a better move yourself", "How KataGo would answer, in order",
+        "Look at the reply, or try to find a better move yourself", "How KataGo would answer, in order",
         "What KataGo would have played, and how it might go on"
     };
     bool black = p->color == MOKU_BLACK;
@@ -81,7 +81,7 @@ static moku_match_action draw_bad(Rectangle row, const moku_play* p) {
 
     row.y += 54.0f;
     row.height = 30.0f;
-    bool why = button(row, 0, 2, "Show why", false);
+    bool why = button(row, 0, 2, "Show the reply", false);
     bool better = button(row, 1, 2, "Show a better move", false);
     row.y += row.height + gap;
     bool again = button(row, 0, 2, "Try again", true);

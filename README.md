@@ -90,7 +90,7 @@ A review is saved in the game's file, with everything KataGo found, so it is all
 
 The Puzzles tab has your sets of puzzles. Add one with "Add set", or drop a game file there, or a folder of them, which becomes one set. Sets are ordinary SGF files with a game for each puzzle. moku keeps its own copies in the `puzzles` folder next to its settings, and deleting a file there removes that set.
 
-Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the answer that shows why, if the file has one. "Try again" takes back only that move, and "Show why" plays the rest of the solution. Your game stays as it is in the meantime, and is back when you switch to another tab.
+Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the reply that punishes it, if the file has one. "Try again" takes back only that move, and "Show the solution" plays the right line from there. Your game stays as it is in the meantime, and is back when you switch to another tab.
 
 moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
 

@@ -102,7 +102,7 @@ static void draw_puzzle(moku_shelf* s, Rectangle r, Vector2 mouse) {
     if (moku_ui_button((Rectangle){ x, y, half, 30.0f }, (p->state == MOKU_PUZZLE_WRONG) ? "Try again" : "Start over", p->state == MOKU_PUZZLE_WRONG)) moku_puzzle_retry(p);
     GuiEnable();
     if (p->start == NULL || p->state == MOKU_PUZZLE_SHOWING) GuiDisable();
-    if (moku_ui_button((Rectangle){ right, y, half, 30.0f }, (p->state == MOKU_PUZZLE_WRONG) ? "Show why" : "Show the solution", false)) moku_puzzle_show(p, GetTime());
+    if (moku_ui_button((Rectangle){ right, y, half, 30.0f }, "Show the solution", false)) moku_puzzle_show(p, GetTime());
     GuiEnable();
     y += 30.0f + gap;
     if (s->at == 0) GuiDisable();
