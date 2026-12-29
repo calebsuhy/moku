@@ -38,7 +38,8 @@ bool moku_books_add(moku_books* b, const char* path);
 // deletes the file of set i and takes it out of the list; false when it can't be deleted
 bool moku_books_remove(moku_books* b, int i);
 
-// adds the puzzles in text to the set called name, and makes that when there is none; call moku_books_find after it
+// adds the puzzles in text to the set called name, and makes that when there is none; false when it can't, or when that
+// can't be the name of a file; call moku_books_find after it
 bool moku_books_append(moku_books* b, const char* name, const char* text);
 
 // takes puzzle i out of the open set, and removes the set when it was the last one
@@ -46,6 +47,9 @@ bool moku_books_cut(moku_books* b, size_t i);
 
 // makes set i the open one, closing the other; false when it can't be read
 bool moku_books_open(moku_books* b, int i);
+
+// the set called name, or -1; capitals don't matter
+int moku_books_named(const moku_books* b, const char* name);
 
 // whether any of the sets has the puzzle with this key
 bool moku_books_has(const moku_books* b, uint64_t key);

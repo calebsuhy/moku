@@ -29,6 +29,18 @@ bool moku_setup_turn(moku_tree* t, int color);
 // puts a shape on p in place of any other mark, or removes it when it is already there
 bool moku_setup_mark(moku_tree* t, int p, int shape);
 
+// what a move is in a puzzle
+typedef enum moku_answer_kind {
+    MOKU_ANSWER_NONE, // wrong, or on the way to one of the others
+    MOKU_ANSWER_CORRECT,
+    MOKU_ANSWER_CLOSE
+} moku_answer_kind;
+
+moku_answer_kind moku_setup_answer(const moku_node* node);
+
+// makes the move to the cursor that
+bool moku_setup_set_answer(moku_tree* t, moku_answer_kind kind);
+
 // puts the first unused letter or number on p in place of any other mark, or removes the label that is there
 bool moku_setup_label(moku_tree* t, int p, bool number);
 

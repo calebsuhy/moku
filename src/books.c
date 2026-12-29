@@ -177,6 +177,13 @@ static void write_text(const void* what, FILE* file) {
     fwrite(g->text, 1, g->length, file);
 }
 
+int moku_books_named(const moku_books* b, const char* name) {
+    int i = 0;
+    while (i < b->n && strcasecmp(b->list[i].name, name) != 0) i++;
+
+    return (i < b->n) ? i : -1;
+}
+
 bool moku_books_add(moku_books* b, const char* path) {
     // the name is the last part, without the ending
     size_t end = strlen(path);
@@ -188,11 +195,9 @@ bool moku_books_add(moku_books* b, const char* path) {
     if (!folder && end - from > 4 && strncasecmp(path + end - 4, ".sgf", 4) == 0) end -= 4;
     char name[MOKU_NAME_MAX];
     snprintf(name, sizeof(name), "%.*s", (int)(end - from), path + from);
-    for (int i = 0; i < b->n; i++) {
-        if (strcasecmp(b->list[i].name, name) == 0) {
-            snprintf(b->message, sizeof(b->message), "You already have a set called %s", name);
-            return false;
-        }
+    if (moku_books_named(b, name) >= 0) {
+        snprintf(b->message, sizeof(b->message), "You already have a set called %s", name);
+        return false;
     }
 
     growing all = { 0 };
@@ -228,6 +233,11 @@ bool moku_books_add(moku_books* b, const char* path) {
 }
 
 bool moku_books_append(moku_books* b, const char* name, const char* text) {
+    int i = moku_books_named(b, name);
+    if (i >= 0) name = b->list[i].name;
+    if (name[0] == '\0' || name[0] == '.' || strlen(name) >= MOKU_NAME_MAX - 4 || strpbrk(name, "/\\:") != NULL) {
+        return false;
+    }
     char path[PATH_SIZE];
     find_file(path, b->folder, name);
     bool there = access(path, F_OK) == 0;

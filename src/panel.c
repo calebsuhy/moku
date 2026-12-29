@@ -1,4 +1,5 @@
 #include "panel.h"
+#include "author.h"
 #include "font.h"
 #include "render.h"
 #include "rules.h"
@@ -30,6 +31,7 @@ void moku_panel_init(moku_panel* p) {
     memset(p, 0, sizeof(*p));
     p->hovered = -1;
     p->winrate = -1.0f;
+    snprintf(p->set, sizeof(p->set), "My puzzles");
 }
 
 int moku_panel_width(int w, int h) {
@@ -219,6 +221,8 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
             Vector2 center = { origin.x + (float)c * node_size, y };
             if (node == t->cursor) DrawRing(center, 8.5f, 10.5f, 0.0f, 360.0f, 36, MOKU_ACCENT);
             if (moku_tree_prop(node, "BM") != NULL) DrawCircleV(center, 8.5f, MOKU_BAD);
+            moku_answer_kind answer = (p->tab == MOKU_TAB_EDIT && p->making) ? moku_setup_answer(node) : MOKU_ANSWER_NONE;
+            if (answer != MOKU_ANSWER_NONE) DrawCircleV(center, 8.5f, moku_render_loss_color((answer == MOKU_ANSWER_CORRECT) ? 0.0f : 2.0f));
             if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
                 // a pass is a small square, since there is no stone
                 DrawRectangleV((Vector2){ center.x - 5.0f, center.y - 5.0f }, (Vector2){ 10.0f, 10.0f }, MOKU_MUTED);
@@ -242,6 +246,7 @@ void moku_panel_reset(moku_panel* p) {
     moku_layout_free(&p->layout);
     p->node = NULL;
     p->followed = NULL;
+    p->noted = NULL;
     p->winrate = -1.0f;
     p->typing = false;
     p->edit.changed = false;
@@ -461,6 +466,58 @@ static void draw_tool(int tool, Vector2 pos) {
     }
 }
 
+// marks moves as correct, and makes a puzzle from the position on screen and what comes after it
+static void draw_making(moku_panel* p, float x, float y, float width, float label, float quarter, moku_tree* t) {
+    const float space = 4.0f;
+    const float wide = 2.0f * quarter + space;
+    const moku_node* node = t->cursor;
+    moku_ui_text("This move", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
+    if (node->color == MOKU_EMPTY) GuiDisable();
+    static const char* const names[] = { "Correct", "Close" };
+    for (int i = 0; i < 2; i++) {
+        moku_answer_kind kind = (i == 0) ? MOKU_ANSWER_CORRECT : MOKU_ANSWER_CLOSE;
+        bool chosen = moku_setup_answer(node) == kind;
+        if (moku_ui_button((Rectangle){ x + label + (float)i * (wide + space), y, wide, 26.0f }, names[i], chosen)) moku_setup_set_answer(t, chosen ? MOKU_ANSWER_NONE : kind);
+    }
+    GuiEnable();
+
+    // the name of a set, and arrows to go through the ones there are
+    y += 34.0f;
+    const moku_books* b = &p->shelf.books;
+    moku_ui_text("Add to", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
+    moku_font_need(p->set);
+    if (GuiTextBox((Rectangle){ x + label, y, width - label - 60.0f, 26.0f }, p->set, sizeof(p->set), p->naming)) p->naming = !p->naming;
+    if (p->blocked || IsKeyPressed(KEY_ESCAPE)) p->naming = false;
+    int set = moku_books_named(b, p->set);
+    if (b->n == 0) GuiDisable();
+    int step = (int)moku_ui_button((Rectangle){ x + width - 26.0f, y, 26.0f, 26.0f }, ">", false) - (int)moku_ui_button((Rectangle){ x + width - 56.0f, y, 26.0f, 26.0f }, "<", false);
+    GuiEnable();
+    if (step != 0) {
+        set = (set == -1 && step < 0) ? b->n - 1 : (set + step + b->n) % b->n;
+        snprintf(p->set, sizeof(p->set), "%s", b->list[set].name);
+        p->naming = false;
+    }
+
+    if (p->naming || step != 0) p->note[0] = '\0'; // it was about another set
+
+    y += 34.0f;
+    const moku_node* start = moku_author_start(node);
+    moku_lines lines = moku_author_count(start);
+    const char* text = "Play the solution, and mark its last move as correct";
+    if (lines.correct > 0) {
+        text = TextFormat("%s to play, %d correct, %s%d wrong", (start->first_child->color == MOKU_BLACK) ? "Black" : "White", lines.correct,
+            (lines.close > 0) ? TextFormat("%d close, ", lines.close) : "", lines.wrong);
+    }
+    else if (moku_setup_answer(node) == MOKU_ANSWER_CORRECT) {
+        text = "Now go back to where the puzzle starts";
+    }
+    if (p->noted == node && p->note[0] != '\0') text = p->note;
+    moku_ui_text(text, x, y + 7.0f, width - 100.0f, MOKU_SMALL, MOKU_MUTED);
+    if (lines.correct == 0 || p->set[0] == '\0') GuiDisable();
+    if (moku_ui_button((Rectangle){ x + width - 92.0f, y, 92.0f, 26.0f }, "Add puzzle", true)) p->add = true;
+    GuiEnable();
+}
+
 // the edit tab
 static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
     static const char* const words[MOKU_N_TOOLS] = { "Play", "", "", "", "", "", "", "", "A", "1" };
@@ -488,12 +545,17 @@ static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
     }
     x = r.x + pad;
     y += 40.0f;
-    moku_ui_text(help[p->tool], x, y, width, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_text(help[p->tool], x, y, width - 160.0f, MOKU_SMALL, MOKU_MUTED);
+    moku_ui_choice((Rectangle){ x + width - 150.0f, y - 4.0f, 150.0f, 24.0f }, "Position;Puzzle", &p->making);
 
     // everything below changes the tree, and a comment being typed belongs to the move it is about now
     y += 26.0f;
     float label = 82.0f;
     float quarter = (width - label - 3.0f * space) / 4.0f;
+    if (p->making) {
+        draw_making(p, x, y, width, label, quarter, t);
+        return;
+    }
     moku_ui_text("To play", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
     int turn = (t->cursor->board.to_move == MOKU_BLACK) ? 0 : 1;
     int before = turn;
@@ -574,6 +636,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     Rectangle under = { x, y + tabs, width, middle };
     p->hovered = -1;
     if (p->tab != MOKU_TAB_REVIEW || p->score != NULL) p->report.typing.box = 0;
+    if (p->tab != MOKU_TAB_EDIT || p->score != NULL || !p->making) p->naming = false;
     if (p->score != NULL) {
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t);
     }

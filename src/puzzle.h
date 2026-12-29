@@ -30,6 +30,9 @@ typedef struct moku_puzzle {
     double pace;        // 1, or more to wait longer for each of those
 } moku_puzzle;
 
+// whether the file says that a puzzle is solved with the move to node
+bool moku_puzzle_is_correct(const moku_node* node);
+
 // reads the first game in text; false when it can't be read or has no moves, and p is empty then
 bool moku_puzzle_open(moku_puzzle* p, const char* text);
 

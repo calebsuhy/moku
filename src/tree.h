@@ -122,6 +122,9 @@ bool moku_tree_append(moku_tree* t, int color, int point, const moku_board* afte
 // the node after this one when going through everything under top, starting with top itself; NULL at the end
 moku_node* moku_tree_walk(const moku_node* node, const moku_node* top);
 
+// the same, but past everything after node
+moku_node* moku_tree_skip(const moku_node* node, const moku_node* top);
+
 // whether node is still in the tree under its parent, and wasn't deleted or undone; not for the root
 bool moku_tree_linked(const moku_node* node);
 

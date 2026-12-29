@@ -5,6 +5,7 @@
 #include "font.h"
 #include "grid.h"
 #include "menu.h"
+#include "author.h"
 #include "maker.h"
 #include "panel.h"
 #include "play.h"
@@ -248,7 +249,7 @@ static void read_shortcuts(app* m) {
     if (IsKeyPressed(KEY_O)) m->item = MOKU_MENU_OPEN;
     if (IsKeyPressed(KEY_S)) m->item = shift ? MOKU_MENU_SAVE_AS : MOKU_MENU_SAVE;
     if (IsKeyPressed(KEY_COMMA)) m->item = MOKU_MENU_SETTINGS;
-    if (IsKeyPressed(KEY_Z) && !m->panel.typing && on_board(m) == NULL) {
+    if (IsKeyPressed(KEY_Z) && !m->panel.typing && !m->panel.naming && on_board(m) == NULL) {
         moku_panel_commit(&m->panel, &m->tree);
         if (m->play.on) moku_play_take_back(&m->play, &m->tree);
         else if (shift) moku_tree_redo(&m->tree);
@@ -559,10 +560,38 @@ static bool update_maker(app* m) {
     return maker->running;
 }
 
+// makes a puzzle from the position on screen
+static void add_puzzle(app* m) {
+    moku_panel* p = &m->panel;
+    moku_books* b = &p->shelf.books;
+    moku_panel_commit(p, &m->tree);
+    const moku_node* start = moku_author_start(m->tree.cursor);
+    int set = moku_books_named(b, p->set);
+    uint64_t key = moku_puzzle_key_of(&start->board, start->first_child->color);
+    p->noted = m->tree.cursor;
+    for (size_t i = 0; set >= 0 && i < b->list[set].n; i++) {
+        if (b->list[set].keys[i] != key) continue;
+        snprintf(p->note, sizeof(p->note), "Puzzle %d there has this position", (int)i + 1);
+        return;
+    }
+    char* text = moku_author_write(start);
+    bool ok = text != NULL && moku_books_append(b, p->set, text);
+    free(text);
+    snprintf(p->note, sizeof(p->note), "Can't add it to a set with that name");
+    if (!ok) {
+        return;
+    }
+    moku_shelf_close(&p->shelf);
+    moku_shelf_find(&p->shelf, m->settings_path);
+    set = moku_books_named(b, p->set);
+    snprintf(p->note, sizeof(p->note), "Added as puzzle %d", (set >= 0) ? (int)b->list[set].n : 1);
+}
+
 // finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
 static void update_puzzles(app* m) {
     moku_shelf* s = &m->panel.shelf;
-    if (m->panel.tab == MOKU_TAB_PUZZLES || m->panel.tab == MOKU_TAB_REVIEW || m->window.reset) find_sets(m);
+    bool making = m->panel.tab == MOKU_TAB_EDIT && m->panel.making;
+    if (m->panel.tab == MOKU_TAB_PUZZLES || m->panel.tab == MOKU_TAB_REVIEW || making || m->window.reset) find_sets(m);
     if (m->window.reset) moku_shelf_reset(s);
     m->window.reset = false;
     moku_dialog_poll(&m->adding);
@@ -603,6 +632,8 @@ static void follow_up(app* m) {
     follow_match(m);
     if (m->panel.info) moku_menu_open_info(&m->info, &m->tree);
     m->panel.info = false;
+    if (m->panel.add) add_puzzle(m);
+    m->panel.add = false;
     if (m->panel.shelf.add) moku_dialog_open(&m->adding);
     m->panel.shelf.add = false;
     if (WindowShouldClose()) moku_files_quit(&m->files, &m->tree);
@@ -702,7 +733,7 @@ int main(int argc, char** argv) {
         m.blocked = m.window.open || m.info.open || moku_files_busy(&m.files);
         m.item = MOKU_MENU_NONE;
         if (!m.blocked && moku_ui_command_held()) read_shortcuts(&m);
-        else if (!m.blocked && !m.panel.typing && m.panel.report.typing.box == 0) read_keys(&m); // unless something is being typed
+        else if (!m.blocked && !m.panel.typing && !m.panel.naming && m.panel.report.typing.box == 0) read_keys(&m); // unless something is being typed
 
         analyze(&m);
         update_puzzles(&m);

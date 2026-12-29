@@ -1,4 +1,5 @@
 #include "setup.h"
+#include "puzzle.h"
 #include "sgf.h"
 
 #include <stdio.h>
@@ -144,6 +145,22 @@ bool moku_setup_mark(moku_tree* t, int p, int shape) {
     moku_marks_read(&m, t->cursor);
 
     return replace(t, &m, p, (m.shape[p] == shape) ? MOKU_NO_MARK : shape, NULL);
+}
+
+moku_answer_kind moku_setup_answer(const moku_node* node) {
+    if (moku_tree_prop(node, "TE") != NULL) return MOKU_ANSWER_CORRECT;
+    return (moku_tree_prop(node, MOKU_CLOSE) != NULL) ? MOKU_ANSWER_CLOSE : MOKU_ANSWER_NONE;
+}
+
+bool moku_setup_set_answer(moku_tree* t, moku_answer_kind kind) {
+    moku_value* value = moku_arena_push(&t->arena, sizeof(*value));
+    if (value == NULL || t->cursor->color == MOKU_EMPTY || moku_setup_answer(t->cursor) == kind) {
+        return false;
+    }
+    value->text = "1";
+    moku_new_prop props[] = { { "TE", (kind == MOKU_ANSWER_CORRECT) ? value : NULL }, { MOKU_CLOSE, (kind == MOKU_ANSWER_CLOSE) ? value : NULL } };
+
+    return moku_tree_change(t, false, NULL, props, 2);
 }
 
 bool moku_setup_label(moku_tree* t, int p, bool number) {

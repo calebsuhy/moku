@@ -51,6 +51,12 @@ typedef struct moku_panel {
 
     int tab;          // the moku_tab
     int tool;         // the moku_tool, which only counts in the edit tab
+    int making;       // whether the edit tab shows what is for making puzzles, 0 or 1
+    char set[MOKU_NAME_MAX]; // the name of the set they go in
+    bool naming;      // whether keys go to that
+    char note[128];   // how adding the last one went, or ""
+    const moku_node* noted; // the position on screen then
+    bool add;         // set when the button for that is clicked
     moku_report report;
     moku_match match;
     moku_shelf shelf;

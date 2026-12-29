@@ -203,7 +203,7 @@ void moku_shelf_draw_title(const moku_shelf* s, Rectangle r) {
     moku_ui_stone((Vector2){ x + 12.0f, r.y + 60.0f }, 12.0f, p->color);
     bool wrong = p->state == MOKU_PUZZLE_WRONG && !p->close;
     moku_ui_title(status(p), x + 36.0f, r.y + 49.0f, width - 36.0f, MOKU_LARGE, wrong ? MOKU_BAD : MOKU_ACCENT);
-    if (!p->marked) moku_ui_text("The file doesn't say which moves are right, so this uses its first line.", x, r.y + 96.0f, width, MOKU_SMALL, MOKU_MUTED);
+    if (!p->marked) moku_ui_text("The file doesn't say which moves are correct, so this uses its first line.", x, r.y + 96.0f, width, MOKU_SMALL, MOKU_MUTED);
 }
 
 // what the file says about the position, or about the last one before it that it says something about
@@ -335,7 +335,7 @@ static void draw_practice(moku_shelf* s, Rectangle r, moku_study_options* o) {
     moku_ui_title("Practice", x, y, width, MOKU_BODY, MOKU_TEXT);
     if (w.sets > 0) moku_ui_text_right(o->again ? TextFormat("%d due, %d new", w.due, w.new) : TextFormat("%d new", w.new), x + width, y, MOKU_BODY, MOKU_MUTED);
     y += 22.0f;
-    if (s->n_tried > 0) moku_ui_text(TextFormat("%d of %d right on the first try", s->n_right, s->n_tried), x, y, width, MOKU_BODY, MOKU_ACCENT);
+    if (s->n_tried > 0) moku_ui_text(TextFormat("%d of %d correct on the first try", s->n_right, s->n_tried), x, y, width, MOKU_BODY, MOKU_ACCENT);
     else moku_ui_text((w.sets > 0) ? TextFormat("Mixed puzzles from the %d ticked set%s", w.sets, (w.sets == 1) ? "" : "s") : "Tick a set to practice from it, or start one", x, y, width, MOKU_BODY, MOKU_MUTED);
 
     y += 28.0f;

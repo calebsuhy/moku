@@ -8,7 +8,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `board` | one position: legal moves, captures, simple ko, and a Zobrist hash | |
 | `arena` | hands out memory that is all freed at once | |
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
-| `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board`, `sgf` |
+| `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board`, `puzzle`, `sgf` |
 | `io` | reads a whole file, and replaces one safely | |
 | `rules` | rules and komi as game files give them | `tree` |
 | `saved` | turns KataGo's numbers for a position into text for the game's file and back | `analysis`, `rules`, `tree`, `arena` |
@@ -23,6 +23,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `books` | the sets of puzzles in their folder: finds, adds, and opens them | `io`, `puzzle`, `sgf`, `dialog` |
 | `study` | which puzzles were solved or missed, when they are due again, and what to practice | `books`, `io`, `dialog` |
 | `maker` | makes puzzles from the mistakes in a review | `review`, `books`, `puzzle`, `study`, `sgf`, `tree` |
+| `author` | makes a puzzle from a position and the variations after it | `puzzle`, `setup`, `sgf`, `tree` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
@@ -36,7 +37,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `report` | draws the review tab | `ui`, `font`, `render`, `review`, `maker`, `books`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
 | `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `maker`, `puzzle`, `study`, `sgf` |
-| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `shelf`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
+| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `shelf`, `author`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 

@@ -84,9 +84,9 @@ A quick look at a move can be off by a few points, so "Double-check the biggest 
 
 The list also has the moves you took back after moku stopped you during a game, since those are mistakes too. They don't count in the points lost, and "Include moves I took back" leaves them out.
 
-The + next to a mistake makes a [puzzle](#puzzles) from it, and turns into a tick once you have it. KataGo first takes a closer look at every move that may be right, which takes a few seconds. If the move from the game turns out to be about as good as the best one, there is no puzzle.
+The + next to a mistake makes a [puzzle](#puzzles) from it, and turns into a tick once you have it. KataGo first takes a closer look at every move that may be correct, which takes a few seconds. If the move from the game turns out to be about as good as the best one, there is no puzzle.
 
-"Add the worst" does this for the mistakes in the list, up to 5 for each game. It skips the ones that lost less than 5 points, have more than three right moves, or have the same best move as another one. The settings have both numbers.
+"Add the worst" does this for the mistakes in the list, up to 5 for each game. It skips the ones that lost less than 5 points, have more than three correct moves, or have the same best move as another one. The settings have both numbers.
 
 A review is saved in the game's file, with everything KataGo found, so it is all there when you open the game again. This makes the file larger, and other programs skip it. If the game was changed somewhere else, moku ignores the numbers that no longer fit.
 
@@ -94,7 +94,7 @@ A review is saved in the game's file, with everything KataGo found, so it is all
 
 The Puzzles tab has your sets of puzzles. Add one with "Add set", or drop a game file there, or a folder of them, which becomes one set. Sets are ordinary SGF files with a game for each puzzle. moku keeps its own copies in the `puzzles` folder next to its settings.
 
-Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the reply that punishes it, if the file has one. "Try again" takes back only that move, and "Show the solution" plays the right line from there. Your game stays as it is in the meantime, and is back when you switch to another tab.
+Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the reply that punishes it, if the file has one. "Try again" takes back only that move, and "Show the solution" plays the correct line from there. Your game stays as it is in the meantime, and is back when you switch to another tab.
 
 moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
 
@@ -104,7 +104,16 @@ Each set shows how many of its puzzles you have solved, and opens where you left
 
 The settings have those days, the speed of replies and solutions, and a button that clears all progress. moku keeps your progress in `progress.txt` next to its settings.
 
-The ones from your own games go in a set called "My mistakes". You only have to find one move, and every move within a point of the best is right. A move that loses less than 3 points doesn't count as a miss, so you can try again. After any other, moku says how many points it loses. "Show the solution" also plays how KataGo expects the game to go on. If a puzzle isn't a good one, "Remove puzzle" takes it out, and only the + adds it again.
+The ones from your own games go in a set called "My mistakes". You only have to find one move, and every move within a point of the best is correct. A move that loses less than 3 points doesn't count as a miss, so you can try again. After any other, moku says how many points it loses. "Show the solution" also plays how KataGo expects the game to go on. If a puzzle isn't a good one, "Remove puzzle" takes it out, and only the + adds it again.
+
+You can also make your own in the Edit tab. "Puzzle" there has what you need:
+
+1. Go to the position where the puzzle starts. Put the stones there yourself, or use one from a game.
+2. Play the solution, and mark its last move as "Correct". Add other moves as variations, with the replies that show why they don't work. They count as wrong, except the ones you mark as "Close".
+3. Write a comment at the start for the question, and on any move for what to say after it.
+4. Go back to the start, choose a set or type the name of a new one, and click "Add puzzle".
+
+A puzzle from a game leaves out the names, and what comes more than 10 moves after a line leaves the solution. Sets you make are in the same `puzzles` folder, so you can share the file.
 
 [Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
 

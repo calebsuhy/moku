@@ -48,9 +48,10 @@ struct moku_change {
 };
 
 moku_node* moku_tree_walk(const moku_node* node, const moku_node* top) {
-    if (node->first_child != NULL) {
-        return node->first_child;
-    }
+    return (node->first_child != NULL) ? node->first_child : moku_tree_skip(node, top);
+}
+
+moku_node* moku_tree_skip(const moku_node* node, const moku_node* top) {
     while (node != top && node->next_sibling == NULL) {
         node = node->parent;
     }

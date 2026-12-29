@@ -28,13 +28,14 @@ static bool says_right(const char* text) {
     return false;
 }
 
-// whether the line is solved with the move to node
-static bool ends(const moku_puzzle* p, const moku_node* node) {
-    if (!p->marked) {
-        return node->first_child == NULL;
-    }
+bool moku_puzzle_is_correct(const moku_node* node) {
     const moku_prop* comment = moku_tree_prop(node, "C");
     return node->color != MOKU_EMPTY && (moku_tree_prop(node, "TE") != NULL || (comment != NULL && says_right(comment->values->text)));
+}
+
+// whether the line is solved with the move to node
+static bool ends(const moku_puzzle* p, const moku_node* node) {
+    return p->marked ? moku_puzzle_is_correct(node) : node->first_child == NULL;
 }
 
 // whether the solution goes through node
