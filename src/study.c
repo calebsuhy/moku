@@ -131,9 +131,15 @@ bool moku_study_drop(moku_study* s, uint64_t key) {
     if (r == NULL) {
         return false;
     }
+    r->solved = false; // which a puzzle that was tried never is without a step
     r->step = 0;
 
     return save(s);
+}
+
+bool moku_study_dropped(const moku_study* s, uint64_t key) {
+    const moku_record* r = moku_study_find(s, key);
+    return r != NULL && !r->solved && r->step == 0;
 }
 
 // the choice for a set is kept like a puzzle, with a key made from its name

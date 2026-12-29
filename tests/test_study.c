@@ -162,7 +162,10 @@ static int test_sets(void) {
     mu_check(s.n == 0);
 
     // one that was taken out of its set doesn't come back
-    mu_check(moku_study_try(&s, 9, false, 5, waits) && moku_study_drop(&s, 9) && moku_study_find(&s, 9)->step == 0);
+    mu_check(!moku_study_dropped(&s, 9) && moku_study_try(&s, 9, true, 5, waits) && !moku_study_dropped(&s, 9));
+    mu_check(moku_study_try(&s, 9, false, 5, waits) && !moku_study_dropped(&s, 9) && moku_study_drop(&s, 9) && moku_study_dropped(&s, 9));
+    moku_study_load(&s, settings);
+    mu_check(moku_study_dropped(&s, 9) && moku_study_find(&s, 9)->step == 0);
     moku_study_reset(&s, NULL);
 
     // room is still right after the list got shorter

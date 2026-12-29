@@ -63,8 +63,11 @@ bool moku_study_try(moku_study* s, uint64_t key, bool right, int today, const in
 // notes that a puzzle was solved after all
 bool moku_study_solve(moku_study* s, uint64_t key);
 
-// keeps a puzzle from coming back
+// notes that a puzzle was taken out of its set
 bool moku_study_drop(moku_study* s, uint64_t key);
+
+// whether that was the last thing that happened to it
+bool moku_study_dropped(const moku_study* s, uint64_t key);
 
 // whether to practice a set: what was chosen for it, or else whether it was started
 bool moku_study_uses(const moku_study* s, const moku_book* book);

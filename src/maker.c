@@ -29,10 +29,10 @@ bool moku_maker_takes(const moku_node* mistake) {
         && mistake->parent->analysis->n_moves > 0 && mistake->parent->analysis->moves[0].point != MOKU_NO_POINT;
 }
 
-// whether there is a puzzle about this position already, or was one
+// whether there is a puzzle about this position already, or one was taken out of its set
 static bool is_known(const moku_board* board, const moku_books* b, const moku_study* s) {
     uint64_t key = moku_puzzle_key_of(board, board->to_move);
-    bool known = moku_study_find(s, key) != NULL;
+    bool known = moku_study_dropped(s, key);
     for (int i = 0; i < b->n; i++) {
         for (size_t k = 0; k < b->list[i].n; k++) known = known || b->list[i].keys[k] == key;
     }

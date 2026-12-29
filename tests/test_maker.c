@@ -129,6 +129,12 @@ static int test_make(void) {
     mu_check(moku_books_open(&b, 0) && moku_books_cut(&b, 0) && b.n == 0);
     moku_maker_start(&m, &mistake, 1, &t, &b, &s);
     mu_check(moku_maker_next(&m) == NULL && m.known == 1);
+
+    // but it is when the whole set was removed, even if it was played
+    moku_study_free(&s);
+    moku_study_try(&s, moku_puzzle_key_of(&mistake->parent->board, MOKU_BLACK), false, 5, (int[MOKU_WAITS]){ 1, 3, 7, 14, 30 });
+    moku_maker_start(&m, &mistake, 1, &t, &b, &s);
+    mu_check(moku_maker_next(&m) != NULL && m.known == 0);
     moku_maker_stop(&m, "");
     moku_study_free(&s);
 

@@ -29,7 +29,7 @@ typedef struct moku_maker {
     char game[256];  // what to call the game
     int answers[MOKU_MISTAKES_MAX]; // the best moves so far, below 0 for white, as players often miss one again and again
     int n_answers;
-    int known;       // how many were left out because there is a puzzle already, or was
+    int known;       // how many were left out because there is a puzzle already, or one was taken out
     int unclear;     // because too many moves are right, or it wasn't that much of a mistake
     int repeated;    // because the same move is best in another one
     char message[128]; // how it went
