@@ -72,6 +72,15 @@ bool moku_study_use(moku_study* s, const moku_book* book, bool use);
 // forgets everything about the puzzles in a set, or about all there are when it is NULL
 bool moku_study_reset(moku_study* s, const moku_book* book);
 
+// what there is to practice in the sets that are used for it
+typedef struct moku_waiting {
+    int sets;
+    int due;
+    int new;
+} moku_waiting;
+
+moku_waiting moku_study_waiting(const moku_study* s, const moku_books* b, int today);
+
 // chooses puzzles to practice, the ones that are due first and then new ones; returns how many, and the caller frees out
 int moku_study_pick(const moku_study* s, const moku_books* b, const moku_study_options* o, int today, moku_pick** out);
 

@@ -173,6 +173,25 @@ bool moku_study_reset(moku_study* s, const moku_book* book) {
     return save(s);
 }
 
+static bool is_due(const moku_record* r, int today) {
+    return r != NULL && r->step > 0 && r->due <= today;
+}
+
+moku_waiting moku_study_waiting(const moku_study* s, const moku_books* b, int today) {
+    moku_waiting w = { 0 };
+    for (int i = 0; i < b->n; i++) {
+        if (!moku_study_uses(s, &b->list[i])) continue;
+        w.sets++;
+        for (size_t k = 0; k < b->list[i].n; k++) {
+            const moku_record* r = moku_study_find(s, b->list[i].keys[k]);
+            w.due += is_due(r, today);
+            w.new += r == NULL && b->list[i].keys[k] != 0;
+        }
+    }
+
+    return w;
+}
+
 // in the order they are due, and otherwise in the order of the sets
 static int compare(const void* a, const void* b) {
     const moku_pick* p = a;
@@ -198,7 +217,7 @@ int moku_study_pick(const moku_study* s, const moku_books* b, const moku_study_o
         if (!moku_study_uses(s, &b->list[i])) continue;
         for (size_t k = 0; k < b->list[i].n; k++) {
             const moku_record* r = moku_study_find(s, b->list[i].keys[k]);
-            if (r != NULL && r->step > 0 && r->due <= today) picks[n++] = (moku_pick){ i, k, r->due };
+            if (is_due(r, today)) picks[n++] = (moku_pick){ i, k, r->due };
         }
     }
     qsort(picks, n, sizeof(*picks), compare);

@@ -13,17 +13,20 @@
 // sizes in pixels
 static const float pad = 14.0f;
 static const float gap = 8.0f;
-static const float row_height = 38.0f;
+static const float row_height = 52.0f;
 static const float line_height = 18.0f;
+static const float square = 34.0f; // from one number in the overview to the next
 
 // counts the solved puzzles of each set
 static void count(moku_shelf* s) {
-    free(s->solved);
-    s->solved = calloc((size_t)s->books.n + 1, sizeof(*s->solved));
-    for (int i = 0; s->solved != NULL && i < s->books.n; i++) {
+    free(s->tallies);
+    s->tallies = calloc((size_t)s->books.n + 1, sizeof(*s->tallies));
+    for (int i = 0; s->tallies != NULL && i < s->books.n; i++) {
         for (size_t k = 0; k < s->books.list[i].n; k++) {
             const moku_record* r = moku_study_find(&s->study, s->books.list[i].keys[k]);
-            s->solved[i] += r != NULL && r->solved;
+            if (r == NULL) continue;
+            s->tallies[i].started = true;
+            s->tallies[i].solved += r->solved;
         }
     }
 }
@@ -36,12 +39,13 @@ static void check(moku_shelf* s, bool saved) {
 void moku_shelf_find(moku_shelf* s, const char* settings) {
     moku_books_find(&s->books, settings);
     moku_study_load(&s->study, settings);
-    s->asked = 0;
+    s->row = MOKU_ROW_PLAY;
     count(s);
 }
 
 void moku_shelf_reset(moku_shelf* s) {
     moku_shelf_close(s);
+    s->n_tried = 0;
     check(s, moku_study_reset(&s->study, NULL));
     count(s);
 }
@@ -60,8 +64,10 @@ void moku_shelf_update(moku_shelf* s, const moku_study_options* o) {
     bool solved = p->state == MOKU_PUZZLE_SOLVED;
     if (!s->tried && (solved || p->missed)) {
         check(s, moku_study_try(&s->study, key(s), !p->missed, moku_study_today(), o->waits));
-        s->n_right += !p->missed;
-        s->n_tried++;
+        if (s->n_picks > 0) {
+            s->n_right += !p->missed;
+            s->n_tried++;
+        }
         s->tried = true;
     }
     else if (solved) {
@@ -78,6 +84,7 @@ void moku_shelf_go(moku_shelf* s, size_t i) {
     s->at = i;
     s->text_scroll = 0.0f;
     s->tried = false;
+    s->overview = false;
     s->playing = true;
     if (s->n_picks > 0) {
         const moku_pick* pick = &s->picks[i];
@@ -105,9 +112,9 @@ void moku_shelf_free(moku_shelf* s) {
     moku_puzzle_close(&s->puzzle);
     moku_books_free(&s->books);
     moku_study_free(&s->study);
-    free(s->solved);
+    free(s->tallies);
     free(s->picks);
-    s->solved = NULL;
+    s->tallies = NULL;
     s->picks = NULL;
 }
 
@@ -124,13 +131,7 @@ static void practice(moku_shelf* s, const moku_study_options* o) {
         s->picks[i] = s->picks[k];
         s->picks[k] = other;
     }
-    if (s->n_picks > 0) {
-        moku_shelf_go(s, 0);
-        return;
-    }
-    bool any = false;
-    for (int i = 0; i < s->books.n; i++) any = any || moku_study_uses(&s->study, &s->books.list[i]);
-    snprintf(s->books.message, sizeof(s->books.message), any ? "There is nothing to practice in these sets now" : "Start a set first, or tick one to practice from it");
+    if (s->n_picks > 0) moku_shelf_go(s, 0);
 }
 
 // opens a set after the last puzzle that was tried, or at one that isn't solved when that was the end
@@ -146,6 +147,7 @@ static void resume(moku_shelf* s, int i) {
         for (at = 0; at < book->n && (r = moku_study_find(&s->study, book->keys[at])) != NULL && r->solved;) at++;
         if (at == book->n) at = 0;
     }
+    s->n_tried = 0;
     moku_shelf_go(s, at);
 }
 
@@ -213,6 +215,39 @@ static void draw_text(moku_shelf* s, Rectangle r, Vector2 mouse) {
     EndScissorMode();
 }
 
+// all puzzles of the open set by number; returns the one that was clicked, or -1
+static int draw_overview(moku_shelf* s, Rectangle r, Vector2 mouse) {
+    static const char* const names[] = { "Solved", "Missed", "Not tried" };
+    const Color colors[] = { MOKU_ACCENT, MOKU_BAD, MOKU_BUTTON };
+    const moku_book* book = &s->books.list[s->books.open];
+    for (int i = 0; i < 3; i++) {
+        float x = r.x + 90.0f * (float)i;
+        DrawRectangleRounded((Rectangle){ x, r.y + 3.0f, 10.0f, 10.0f }, 0.4f, 4, colors[i]);
+        moku_ui_text(names[i], x + 16.0f, r.y, 72.0f, MOKU_SMALL, MOKU_MUTED);
+    }
+
+    int columns = (int)((r.width - 14.0f) / square);
+    Rectangle list = { r.x, r.y + 26.0f, r.width, r.height - 26.0f };
+    Rectangle view = moku_ui_scroll(list, (Rectangle){ 0.0f, 0.0f, r.width - 14.0f, square * (float)((book->n + (size_t)columns - 1) / (size_t)columns) }, &s->overview_scroll);
+    int clicked = -1;
+    BeginScissorMode((int)view.x, (int)view.y, (int)view.width, (int)view.height);
+    for (int i = 0; i < (int)book->n; i++) {
+        Rectangle box = { list.x + square * (float)(i % columns) + 2.0f, list.y + s->overview_scroll.y + square * (float)(i / columns) + 2.0f, square - 6.0f, square - 6.0f };
+        if (box.y + square < view.y || box.y > view.y + view.height) continue;
+        const moku_record* record = moku_study_find(&s->study, book->keys[i]);
+        int kind = (record == NULL) ? 2 : record->solved ? 0 : 1;
+        bool hovered = CheckCollisionPointRec(mouse, box) && CheckCollisionPointRec(mouse, view);
+        DrawRectangleRounded(box, 0.3f, 6, hovered ? ColorLerp(colors[kind], WHITE, 0.25f) : colors[kind]);
+        if ((size_t)i == s->at) DrawRectangleRoundedLinesEx((Rectangle){ box.x - 1.0f, box.y - 1.0f, box.width + 2.0f, box.height + 2.0f }, 0.3f, 6, 1.5f, WHITE);
+        const char* number = TextFormat("%d", i + 1);
+        moku_ui_text_right(number, box.x + (box.width + MeasureTextEx(moku_font(), number, MOKU_SMALL, 0.0f).x) / 2.0f, box.y + 7.0f, MOKU_SMALL, (kind == 2) ? MOKU_TEXT : MOKU_ON_ACCENT);
+        if (hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) clicked = i;
+    }
+    EndScissorMode();
+
+    return clicked;
+}
+
 static void draw_puzzle(moku_shelf* s, Rectangle r, Vector2 mouse) {
     moku_puzzle* p = &s->puzzle;
     moku_ui_card(r);
@@ -238,13 +273,24 @@ static void draw_puzzle(moku_shelf* s, Rectangle r, Vector2 mouse) {
     y += 30.0f + pad;
 
     float bottom = r.y + r.height - pad - 28.0f;
-    if (p->start != NULL) draw_text(s, (Rectangle){ x, y, r.width - 2.0f * pad, bottom - gap - y }, mouse);
-    if (moku_ui_button((Rectangle){ x, bottom, half, 28.0f }, (s->n_picks > 0) ? "End practice" : "All sets", s->at + 1 == moku_shelf_count(s) && over)) {
-        if (s->n_picks > 0 && s->n_tried > 0) snprintf(s->books.message, sizeof(s->books.message), "%d of %d right on the first try", s->n_right, s->n_tried);
-        moku_shelf_close(s);
+    Rectangle rest = { x, y, r.width - 2.0f * pad, bottom - gap - y };
+    int clicked = -1;
+    if (s->overview) clicked = draw_overview(s, rest, mouse);
+    else if (p->start != NULL) draw_text(s, rest, mouse);
+
+    if (s->n_picks == 0 && moku_ui_button((Rectangle){ right, bottom, half, 28.0f }, s->overview ? "Close overview" : "Overview", false)) {
+        s->overview = !s->overview;
+        s->overview_scroll.y = moku_ui_follow(0.0f, square * floorf((float)s->at / floorf((rest.width - 14.0f) / square)), rest.height - 26.0f, 2.0f * square);
     }
+    if (moku_ui_button((Rectangle){ x, bottom, half, 28.0f }, (s->n_picks > 0) ? "End practice" : "All sets", s->at + 1 == moku_shelf_count(s) && over)) moku_shelf_close(s);
+    else if (clicked >= 0) moku_shelf_go(s, (size_t)clicked);
     else if (back) moku_shelf_go(s, s->at - 1);
     else if (next) moku_shelf_go(s, s->at + 1);
+}
+
+// makes a part of a strip look like it can't be chosen
+static void dim(Rectangle r) {
+    DrawRectangleRec(r, Fade(MOKU_INSET, 0.65f));
 }
 
 // what to practice
@@ -254,39 +300,64 @@ static void draw_practice(moku_shelf* s, Rectangle r, moku_study_options* o) {
     float x = r.x + pad;
     float y = r.y + pad;
     float width = r.width - 2.0f * pad;
-    float label = 70.0f;
+    float label = 58.0f;
+    moku_waiting w = moku_study_waiting(&s->study, &s->books, moku_study_today());
+    if (!o->again) w.due = 0;
+    moku_ui_title("Practice", x, y, width, MOKU_BODY, MOKU_TEXT);
+    if (w.sets > 0) moku_ui_text_right(o->again ? TextFormat("%d due, %d new", w.due, w.new) : TextFormat("%d new", w.new), x + width, y, MOKU_BODY, MOKU_MUTED);
+    y += 22.0f;
+    if (s->n_tried > 0) moku_ui_text(TextFormat("%d of %d right on the first try", s->n_right, s->n_tried), x, y, width, MOKU_BODY, MOKU_ACCENT);
+    else moku_ui_text((w.sets > 0) ? TextFormat("Mixed puzzles from the %d ticked set%s", w.sets, (w.sets == 1) ? "" : "s") : "Tick a set to practice from it, or start one", x, y, width, MOKU_BODY, MOKU_MUTED);
+
+    y += 28.0f;
     moku_ui_text("Puzzles", x, y + 7.0f, label, MOKU_BODY, MOKU_MUTED);
     int chosen = -1;
     for (int i = 0; i < 4; i++) {
         if (o->puzzles == numbers[i]) chosen = i;
     }
     int before = chosen;
-    moku_ui_choice((Rectangle){ x + label, y, width - label, 28.0f }, "5;10;20;All due", &chosen);
-    if (chosen != before && chosen >= 0) o->puzzles = numbers[chosen];
+    Rectangle strip = { x + label, y, width - label, 28.0f };
+    moku_ui_choice(strip, "5;10;20;All due", &chosen);
+    if (w.due == 0) dim((Rectangle){ strip.x + 0.75f * strip.width, y + 2.0f, 0.25f * strip.width - 2.0f, 24.0f });
+    if (chosen != before && chosen >= 0 && (numbers[chosen] > 0 || w.due > 0)) o->puzzles = numbers[chosen];
 
     y += 28.0f + gap;
-    moku_ui_text("Kind", x, y + 7.0f, label, MOKU_BODY, MOKU_MUTED);
+    moku_ui_text("Include", x, y + 7.0f, label, MOKU_BODY, MOKU_MUTED);
     int only = !o->again ? MOKU_KIND_NEW : MOKU_KIND_MISSED;
     bool fixed = !o->again || o->puzzles == 0;
-    if (fixed) GuiDisable();
-    moku_ui_choice((Rectangle){ x + label, y, width - label, 28.0f }, "Both;Missed;New", fixed ? &only : &o->kind);
-    GuiEnable();
+    bool locked = GuiIsLocked(); // by a window
+    strip.y = y;
+    moku_ui_lock(locked || fixed);
+    moku_ui_choice(strip, "Missed and new;Missed;New", fixed ? &only : &o->kind);
+    moku_ui_lock(locked);
+    if (fixed) dim((Rectangle){ strip.x + 2.0f, y + 2.0f, strip.width - 4.0f, 24.0f });
 
     y += 28.0f + gap;
-    moku_ui_check(x, y + 6.0f, "Turn the board", &o->turn);
-    if (moku_ui_button((Rectangle){ x + width - 90.0f, y, 90.0f, 28.0f }, "Practice", true)) practice(s, o);
+    moku_ui_check(x, y + 6.0f, "Flip and rotate the board", &o->turn);
+    if (o->puzzles == 0 || (o->again && o->kind == MOKU_KIND_MISSED)) w.new = 0;
+    if (o->puzzles > 0 && o->kind == MOKU_KIND_NEW) w.due = 0;
+    if (w.due + w.new == 0) GuiDisable();
+    if (moku_ui_button((Rectangle){ x + width - 90.0f, y, 90.0f, 28.0f }, "Practice", false)) practice(s, o);
+    GuiEnable();
 }
 
-// asks whether to go on with what was clicked for a set, and does it
-static void draw_question(moku_shelf* s, int i, float x, float y, float width) {
+// the right side of a set's row, after a click on its dots
+static void draw_more(moku_shelf* s, int i, float right, float y) {
     moku_book* book = &s->books.list[i];
-    moku_ui_text(TextFormat(s->removing ? "Delete moku's copy of %s?" : "Clear your progress in %s?", book->name), x, y + 9.0f, width - 148.0f, MOKU_BODY, MOKU_ACCENT);
-    bool cancel = moku_ui_button((Rectangle){ x + width - 140.0f, y + 6.0f, 66.0f, 24.0f }, "Cancel", false);
-    bool yes = moku_ui_button((Rectangle){ x + width - 66.0f, y + 6.0f, 66.0f, 24.0f }, s->removing ? "Remove" : "Reset", true);
-    if (cancel || yes) s->asked = 0;
-    if (yes && s->removing) moku_books_remove(&s->books, i);
-    else if (yes) check(s, moku_study_reset(&s->study, book));
-    if (yes) count(s);
+    if (moku_ui_button((Rectangle){ right - 66.0f, y, 66.0f, 28.0f }, "Cancel", false)) s->row = MOKU_ROW_PLAY;
+    if (s->row == MOKU_ROW_MORE) {
+        if (moku_ui_button((Rectangle){ right - 212.0f, y, 66.0f, 28.0f }, "Reset", false)) s->row = MOKU_ROW_RESET;
+        if (moku_ui_button((Rectangle){ right - 140.0f, y, 68.0f, 28.0f }, "Remove", false)) s->row = MOKU_ROW_REMOVE;
+        return;
+    }
+    bool removing = s->row == MOKU_ROW_REMOVE;
+    if (s->row == MOKU_ROW_PLAY || !moku_ui_button((Rectangle){ right - 140.0f, y, 68.0f, 28.0f }, removing ? "Remove" : "Reset", true)) {
+        return;
+    }
+    s->row = MOKU_ROW_PLAY;
+    if (removing) moku_books_remove(&s->books, i);
+    else check(s, moku_study_reset(&s->study, book));
+    count(s);
 }
 
 static void draw_sets(moku_shelf* s, Rectangle r, Vector2 mouse) {
@@ -304,36 +375,36 @@ static void draw_sets(moku_shelf* s, Rectangle r, Vector2 mouse) {
     BeginScissorMode((int)view.x, (int)view.y, (int)view.width, (int)view.height);
     for (int i = 0; i < b->n; i++) {
         moku_book* book = &b->list[i];
-        Rectangle row = { list.x + 6.0f, list.y + s->scroll.y + (float)i * row_height, list.width - 12.0f, row_height };
+        moku_tally tally = (s->tallies != NULL) ? s->tallies[i] : (moku_tally){ 0 };
+        Rectangle row = { x, list.y + s->scroll.y + (float)i * row_height, width, row_height };
         bool hovered = CheckCollisionPointRec(mouse, row) && CheckCollisionPointRec(mouse, view);
-        if (hovered) DrawRectangleRounded(row, 0.4f, 6, MOKU_LINE);
-        int solved = (s->solved != NULL) ? s->solved[i] : 0;
-        float part = (float)solved / (float)book->n;
+        bool usual = s->row == MOKU_ROW_PLAY || s->chosen != i;
         DrawRectangleRec((Rectangle){ x, row.y + row_height - 2.0f, width, 2.0f }, MOKU_LINE);
-        DrawRectangleRec((Rectangle){ x, row.y + row_height - 2.0f, width * part, 2.0f }, MOKU_ACCENT);
-        if (!hovered) GuiLock(); // what is scrolled out of the view can't be clicked
-        if (s->asked == i + 1) {
-            draw_question(s, i, x, row.y, width);
-            if (!locked) GuiUnlock();
-            continue;
-        }
+        DrawRectangleRec((Rectangle){ x, row.y + row_height - 2.0f, width * (float)tally.solved / (float)book->n, 2.0f }, MOKU_ACCENT);
 
+        if (!hovered) GuiLock(); // what is scrolled out of the view can't be clicked
         bool use = moku_study_uses(&s->study, book);
         bool used = use;
-        moku_ui_check(x, row.y + 10.0f, "", &use);
+        moku_ui_check(x, row.y + 17.0f, "", &use);
         if (use != used) check(s, moku_study_use(&s->study, book, use));
-        moku_ui_text(book->name, x + 26.0f, row.y + 9.0f, width - 26.0f - 148.0f, MOKU_BODY, MOKU_TEXT);
-        if (hovered) {
-            bool reset = moku_ui_button((Rectangle){ x + width - 140.0f, row.y + 6.0f, 66.0f, 24.0f }, "Reset", false);
-            bool gone = moku_ui_button((Rectangle){ x + width - 66.0f, row.y + 6.0f, 66.0f, 24.0f }, "Remove", false);
-            if (reset || gone) {
-                s->asked = i + 1;
-                s->removing = gone;
-            }
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse.x > x + 22.0f && mouse.x < x + width - 144.0f) clicked = i;
+        float right = x + width;
+        float space = width - 26.0f - (usual ? 142.0f : (s->row == MOKU_ROW_MORE) ? 218.0f : 146.0f); // beside the buttons
+        const char* detail = TextFormat("%d of %d solved", tally.solved, (int)book->n);
+        if (!usual && s->row == MOKU_ROW_RESET) detail = "Clear your progress in this set?";
+        if (!usual && s->row == MOKU_ROW_REMOVE) detail = "Delete moku's copy of this set?";
+        moku_ui_text(book->name, x + 26.0f, row.y + 8.0f, space, MOKU_BODY, MOKU_TEXT);
+        moku_ui_text(detail, x + 26.0f, row.y + 28.0f, space, MOKU_SMALL, (usual || s->row == MOKU_ROW_MORE) ? MOKU_MUTED : MOKU_ACCENT);
+        if (!usual) {
+            draw_more(s, i, right, row.y + 11.0f);
         }
         else {
-            moku_ui_text_right(TextFormat("%d of %d solved", solved, (int)book->n), x + width, row.y + 10.0f, MOKU_SMALL, MOKU_MUTED);
+            if (moku_ui_button((Rectangle){ right - 134.0f, row.y + 11.0f, 34.0f, 28.0f }, "...", false)) {
+                s->chosen = i;
+                s->row = MOKU_ROW_MORE;
+            }
+            const char* play = (tally.solved == (int)book->n) ? "Play again" : tally.started ? "Continue" : "Start";
+            if (moku_ui_button((Rectangle){ right - 94.0f, row.y + 11.0f, 94.0f, 28.0f }, play, hovered)) clicked = i;
+            if (hovered && !locked && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse.x > x + 22.0f && mouse.x < right - 138.0f) clicked = i;
         }
         if (!locked) GuiUnlock();
     }
@@ -351,12 +422,7 @@ void moku_shelf_draw(moku_shelf* s, Rectangle r, Vector2 mouse, moku_study_optio
         draw_puzzle(s, r, mouse);
         return;
     }
-    if (s->books.n > 0) {
-        float height = 2.0f * pad + 3.0f * 28.0f + 2.0f * gap;
-        draw_practice(s, (Rectangle){ r.x, r.y, r.width, height }, o);
-        if (s->playing) return; // the list is gone
-        r.y += height + gap;
-        r.height -= height + gap;
-    }
-    draw_sets(s, r, mouse);
+    float height = (s->books.n == 0) ? -gap : 2.0f * pad + 50.0f + 3.0f * 28.0f + 2.0f * gap;
+    draw_sets(s, (Rectangle){ r.x, r.y, r.width, r.height - height - gap }, mouse);
+    if (s->books.n > 0 && !s->playing) draw_practice(s, (Rectangle){ r.x, r.y + r.height - height, r.width, height }, o);
 }

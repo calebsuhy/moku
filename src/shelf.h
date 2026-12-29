@@ -10,25 +10,41 @@
 #include "puzzle.h"
 #include "study.h"
 
+// how far a set is
+typedef struct moku_tally {
+    int solved;
+    bool started;
+} moku_tally;
+
+// what a set's row has instead of the button to play it
+typedef enum moku_row {
+    MOKU_ROW_PLAY,
+    MOKU_ROW_MORE,   // the buttons to reset and remove it
+    MOKU_ROW_RESET,  // whether to really do that
+    MOKU_ROW_REMOVE
+} moku_row;
+
 // start with { 0 }
 typedef struct moku_shelf {
     moku_books books;
     moku_study study;
-    int* solved;        // how many of each set
+    moku_tally* tallies; // of each set, or NULL when there is no memory
     moku_pick* picks;   // what is practiced
     int n_picks;        // 0 when not practicing
-    int n_tried;        // of those
+    int n_tried;        // of those, also after the practice until something else is played
     int n_right;        // on the first try
     moku_puzzle puzzle; // the one on the board, whose start is NULL when there is none
     size_t at;          // which one of the open set it is, or of the practice
     bool playing;       // whether a set is open, even when this puzzle can't be read
     bool tried;         // whether the first try at it was counted
     bool turn;          // whether to turn the board of each
-    int asked;          // the set to reset or remove, counted from 1, or 0; the button for it was clicked once
-    bool removing;      // which of the two it is
+    bool overview;      // whether all puzzles of the set are shown instead of the comment
+    int chosen;         // the set whose row has something else than usual
+    moku_row row;       // which is this
     bool add;           // set when the button for adding a set is clicked
     moku_edit text;     // the comment on screen, to break it into lines
     Vector2 scroll;
+    Vector2 overview_scroll;
     float text_scroll;
 } moku_shelf;
 

@@ -117,6 +117,11 @@ static int test_pick(void) {
     mu_check(pick(&s, &b, 50, 0, MOKU_KIND_NEW, true) == 1 && pick(&s, &b, 50, 0, MOKU_KIND_NEW, false) == 0);
     mu_check(pick(&s, &b, 50, 1000, MOKU_KIND_BOTH, true) == 37); // all that are left in both
 
+    moku_waiting w = moku_study_waiting(&s, &b, 50);
+    mu_check(w.sets == 2 && w.due == 1 && w.new == 36); // without the one that can't be read
+    w = moku_study_waiting(&s, &none, 50);
+    mu_check(w.sets == 0 && w.due == 0 && w.new == 0);
+
     // the ones that waited longest come first
     for (int i = 0; i < 20; i++) moku_study_try(&s, keys[1][i], false, 40 - i, waits);
     mu_check(pick(&s, &b, 50, 10, MOKU_KIND_BOTH, true) == 10 && out[0].book == 2);

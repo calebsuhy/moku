@@ -94,9 +94,9 @@ Play the whole line: moku answers from the file until the puzzle is solved. Afte
 
 moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
 
-Each set shows how many of its puzzles you have solved, and opens where you left off. Move the mouse over a set to clear your progress in it, or to remove it. Removing deletes moku's copy, but keeps your progress in case you add the set again.
+Each set shows how many of its puzzles you have solved, and opens where you left off. "Overview" shows all of its puzzles, which ones you solved or missed, and opens the one you click. The button with three dots clears your progress in a set, or removes it. Removing deletes moku's copy, but keeps your progress in case you add the set again.
 
-"Practice" gives you puzzles from the sets with a tick, which are the ones you have started unless you choose otherwise: first the ones you missed that are due again, then new ones. You can choose how many, and only one of the two kinds. "All due" gives you every missed puzzle that is due and no new ones. It hides which set a puzzle is from, and turns or mirrors the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right.
+"Practice" gives you puzzles from the ticked sets, which are the ones you have started unless you choose otherwise: first the ones you missed that are due again, then new ones. You can choose how many, and only one of the two kinds. "All due" gives you every missed puzzle that is due and no new ones. It hides which set a puzzle is from, and flips and rotates the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right.
 
 The settings have those days, the speed of replies and solutions, and a button that clears all progress. moku keeps your progress in `progress.txt` next to its settings.
 
