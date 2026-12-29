@@ -109,7 +109,7 @@ The ones from your own games go in a set called "My mistakes". You only have to 
 You can also make your own in the Edit tab. "Puzzle" there has what you need:
 
 1. Go to the position where the puzzle starts. Put the stones there yourself, or use one from a game.
-2. Play the solution, and mark its last move as "Correct". Add other moves as variations, with the replies that show why they don't work. They count as wrong, except the ones you mark as "Close".
+2. Play the solution, and mark its last move as "Correct". Add other moves as variations, with the replies that show why they don't work. They count as wrong, and are red in the tree, except the ones you mark as "Close". A move that isn't in the puzzle at all is wrong too.
 3. Write a comment at the start for the question, and on any move for what to say after it.
 4. Go back to the start, choose a set or type the name of a new one, and click "Add puzzle".
 

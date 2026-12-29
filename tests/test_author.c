@@ -43,6 +43,30 @@ static int test_answer(void) {
     mu_end();
 }
 
+static int test_role(void) {
+    mu_start();
+    moku_tree t = parsed("(;SZ[9];B[aa];W[bb](;B[cc];W[dd];B[ee]TE[1];W[ff])(;B[cd];W[ce])(;B[dc]" MOKU_CLOSE "[1]))");
+    const moku_node* start = t.root->first_child->first_child;
+    const moku_node* solution = start->first_child;
+    moku_node* miss = solution->next_sibling;
+    mu_check(moku_author_role(t.root) == MOKU_ROLE_START && moku_author_role(start) == MOKU_ROLE_LEADS && moku_author_role(solution) == MOKU_ROLE_LEADS);
+    mu_check(moku_author_role(solution->first_child->first_child) == MOKU_ROLE_CORRECT && moku_author_role(solution->first_child->first_child->first_child) == MOKU_ROLE_AFTER);
+    mu_check(moku_author_role(miss) == MOKU_ROLE_MISS && moku_author_role(miss->first_child) == MOKU_ROLE_WHY && moku_author_role(miss->next_sibling) == MOKU_ROLE_CLOSE);
+
+    t.cursor = miss->next_sibling;
+    moku_tree_pass(&t);
+    mu_check(moku_author_role(t.cursor) == MOKU_ROLE_WHY);
+
+    // another reply isn't a mistake, and nothing is before there is a solution
+    t.cursor = (moku_node*)solution;
+    moku_tree_play(&t, MOKU_WHITE, moku_sgf_point(&t.cursor->board, "hh"));
+    mu_check(moku_author_role(t.cursor) == MOKU_ROLE_OPEN);
+    t.cursor = solution->first_child->first_child;
+    mu_check(moku_setup_set_answer(&t, MOKU_ANSWER_NONE) && moku_author_role(miss) == MOKU_ROLE_OPEN && moku_author_role(solution) == MOKU_ROLE_OPEN);
+    moku_tree_free(&t);
+    mu_end();
+}
+
 static int test_write(void) {
     mu_start();
     // the puzzle starts after white's first move, in a game with a name, a bad move, and marks
@@ -134,6 +158,7 @@ int main(void) {
     if (system("rm -rf build/test/author") != 0) return 1; // from the last time
     int failed = 0;
     failed += mu_run(test_answer);
+    failed += mu_run(test_role);
     failed += mu_run(test_write);
     failed += mu_run(test_cut);
     failed += mu_run(test_names);

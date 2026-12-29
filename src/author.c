@@ -31,18 +31,42 @@ moku_lines moku_author_count(const moku_node* start) {
     return lines;
 }
 
-// whether the solution goes through node
-static bool leads(const moku_node* node) {
+// the first correct move from node on, or NULL
+static const moku_node* find_correct(const moku_node* node) {
     const moku_node* at = node;
     while (at != NULL && !moku_puzzle_is_correct(at)) at = moku_tree_walk(at, node);
 
-    return at != NULL;
+    return at;
+}
+
+// whether node leaves the solution; a reply that leads nowhere isn't a mistake of the one who solves it
+static bool is_miss(const moku_node* node) {
+    bool alone = node->parent == NULL || (node->parent->first_child == node && node->next_sibling == NULL); // which saves a search
+    if (alone || node->color == MOKU_EMPTY || find_correct(node) != NULL) {
+        return false;
+    }
+    const moku_node* correct = find_correct(node->parent);
+
+    return correct != NULL && correct != node->parent && correct->color == node->color;
+}
+
+moku_role moku_author_role(const moku_node* node) {
+    if (node->color == MOKU_EMPTY) return MOKU_ROLE_START;
+    if (moku_puzzle_is_correct(node)) return MOKU_ROLE_CORRECT;
+    if (moku_tree_prop(node, MOKU_CLOSE) != NULL) return MOKU_ROLE_CLOSE;
+    if (find_correct(node) != NULL) return MOKU_ROLE_LEADS;
+    for (const moku_node* before = node->parent; before != NULL; before = before->parent) {
+        if (moku_puzzle_is_correct(before)) return MOKU_ROLE_AFTER;
+        if (moku_tree_prop(before, MOKU_CLOSE) != NULL || is_miss(before)) return MOKU_ROLE_WHY;
+    }
+
+    return is_miss(node) ? MOKU_ROLE_MISS : MOKU_ROLE_OPEN;
 }
 
 // whether node is on the way to the solution, or not far from it
 static bool is_near(const moku_node* node, const moku_node* start) {
     int far = 0;
-    for (; node != start && far <= KEEP && !leads(node); node = node->parent) far++;
+    for (; node != start && far <= KEEP && find_correct(node) == NULL; node = node->parent) far++;
 
     return far <= KEEP;
 }

@@ -221,8 +221,12 @@ static void draw_tree(moku_panel* p, Rectangle r, moku_tree* t) {
             Vector2 center = { origin.x + (float)c * node_size, y };
             if (node == t->cursor) DrawRing(center, 8.5f, 10.5f, 0.0f, 360.0f, 36, MOKU_ACCENT);
             if (moku_tree_prop(node, "BM") != NULL) DrawCircleV(center, 8.5f, MOKU_BAD);
-            moku_answer_kind answer = (p->tab == MOKU_TAB_EDIT && p->making) ? moku_setup_answer(node) : MOKU_ANSWER_NONE;
-            if (answer != MOKU_ANSWER_NONE) DrawCircleV(center, 8.5f, moku_render_loss_color((answer == MOKU_ANSWER_CORRECT) ? 0.0f : 2.0f));
+            if (p->tab == MOKU_TAB_EDIT && p->making) {
+                moku_role role = moku_author_role(node);
+                if (role == MOKU_ROLE_CORRECT) DrawCircleV(center, 8.5f, moku_render_loss_color(0.0f));
+                if (role == MOKU_ROLE_CLOSE) DrawCircleV(center, 8.5f, moku_render_loss_color(2.0f));
+                if (role == MOKU_ROLE_MISS) DrawCircleV(center, 8.5f, MOKU_BAD);
+            }
             if (node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
                 // a pass is a small square, since there is no stone
                 DrawRectangleV((Vector2){ center.x - 5.0f, center.y - 5.0f }, (Vector2){ 10.0f, 10.0f }, MOKU_MUTED);
@@ -467,22 +471,28 @@ static void draw_tool(int tool, Vector2 pos) {
 }
 
 // marks moves as correct, and makes a puzzle from the position on screen and what comes after it
-static void draw_making(moku_panel* p, float x, float y, float width, float label, float quarter, moku_tree* t) {
-    const float space = 4.0f;
-    const float wide = 2.0f * quarter + space;
+static void draw_making(moku_panel* p, float x, float y, float width, float label, moku_tree* t) {
     const moku_node* node = t->cursor;
     moku_ui_text("This move", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
-    if (node->color == MOKU_EMPTY) GuiDisable();
-    static const char* const names[] = { "Correct", "Close" };
-    for (int i = 0; i < 2; i++) {
-        moku_answer_kind kind = (i == 0) ? MOKU_ANSWER_CORRECT : MOKU_ANSWER_CLOSE;
-        bool chosen = moku_setup_answer(node) == kind;
-        if (moku_ui_button((Rectangle){ x + label + (float)i * (wide + space), y, wide, 26.0f }, names[i], chosen)) moku_setup_set_answer(t, chosen ? MOKU_ANSWER_NONE : kind);
-    }
-    GuiEnable();
+    static const char* const help[] = {
+        "Play the solution, then add wrong moves to explain", "Solves the puzzle", "Not the answer, but it doesn't count as a miss", "On the way to a correct move",
+        "Shown with the solution", "Counts as a miss. Play the reply that shows why", "Shows why that doesn't work",
+        "Wrong until it or a later move is marked as correct"
+    };
+    static const int choices[] = { -1, 0, 1, -1, -1, 2, -1, 2 };
+    static const moku_answer_kind kinds[] = { MOKU_ANSWER_CORRECT, MOKU_ANSWER_CLOSE, MOKU_ANSWER_NONE };
+    moku_role role = moku_author_role(node);
+    int chosen = choices[role];
+    bool locked = GuiIsLocked(); // by a window
+    moku_ui_lock(locked || role == MOKU_ROLE_START);
+    moku_ui_choice((Rectangle){ x + label, y, width - label, 26.0f }, "Correct;Close;Wrong", &chosen);
+    moku_ui_lock(locked);
+    if (chosen != choices[role]) moku_setup_set_answer(t, kinds[chosen]);
+    y += 30.0f;
+    moku_ui_text(help[role], x + label, y, width - label, MOKU_SMALL, MOKU_MUTED);
 
     // the name of a set, and arrows to go through the ones there are
-    y += 34.0f;
+    y += 22.0f;
     const moku_books* b = &p->shelf.books;
     moku_ui_text("Add to", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
     moku_font_need(p->set);
@@ -508,8 +518,8 @@ static void draw_making(moku_panel* p, float x, float y, float width, float labe
         text = TextFormat("%s to play, %d correct, %s%d wrong", (start->first_child->color == MOKU_BLACK) ? "Black" : "White", lines.correct,
             (lines.close > 0) ? TextFormat("%d close, ", lines.close) : "", lines.wrong);
     }
-    else if (moku_setup_answer(node) == MOKU_ANSWER_CORRECT) {
-        text = "Now go back to where the puzzle starts";
+    else if (moku_author_count(t->root).correct > 0) {
+        text = "Go back to where the puzzle starts to add it";
     }
     if (p->noted == node && p->note[0] != '\0') text = p->note;
     moku_ui_text(text, x, y + 7.0f, width - 100.0f, MOKU_SMALL, MOKU_MUTED);
@@ -551,11 +561,11 @@ static void draw_tools(moku_panel* p, Rectangle r, moku_tree* t) {
     // everything below changes the tree, and a comment being typed belongs to the move it is about now
     y += 26.0f;
     float label = 82.0f;
-    float quarter = (width - label - 3.0f * space) / 4.0f;
     if (p->making) {
-        draw_making(p, x, y, width, label, quarter, t);
+        draw_making(p, x, y, width, label, t);
         return;
     }
+    float quarter = (width - label - 3.0f * space) / 4.0f;
     moku_ui_text("To play", x, y + 6.0f, label, MOKU_BODY, MOKU_MUTED);
     int turn = (t->cursor->board.to_move == MOKU_BLACK) ? 0 : 1;
     int before = turn;
