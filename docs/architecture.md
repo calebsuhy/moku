@@ -1,6 +1,6 @@
 # Architecture
 
-Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, and `menu.c` use raylib. Everything else can be tested without a window.
+Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.c`, `render.c`, `ui.c`, `panel.c`, `report.c`, `match.c`, `shelf.c`, and `menu.c` use raylib. Everything else can be tested without a window.
 
 | Module | What it does | Uses |
 | --- | --- | --- |
@@ -19,6 +19,8 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `play` | the rules of a game against KataGo: whose turn it is, which move it makes, and when to stop the player | `analysis`, `setup`, `sgf`, `tree` |
 | `review` | decides what KataGo looks at to review a game, and finds the mistakes | `analysis`, `sgf`, `tree` |
 | `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
+| `puzzle` | plays one puzzle: answers from the lines in its file, and tells right moves from wrong ones | `sgf`, `tree` |
+| `books` | the sets of puzzles in their folder: finds, adds, and opens them | `io`, `puzzle`, `sgf`, `dialog` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
 | `art` | paints the wood, stones, and shadows once, and draws them | `board` |
@@ -31,7 +33,8 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
 | `report` | draws the review tab | `ui`, `font`, `render`, `review`, `tree` |
 | `match` | draws the play tab | `ui`, `play`, `sgf`, `tree` |
-| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
+| `shelf` | draws the puzzles tab | `ui`, `font`, `render`, `edit`, `books`, `puzzle`, `sgf` |
+| `panel` | draws the panel beside the board and handles what is done in it | `match`, `report`, `shelf`, `ui`, `font`, `render`, `rules`, `layout`, `edit`, `analysis`, `score`, `settings`, `sgf`, `tree`, `board` |
 | `menu` | draws the bar at the top, the question about saving, and the windows for settings and game info | `ui`, `font`, `files`, `settings`, `rules`, `sgf`, `dialog` |
 | `main` | reads input, changes the tree, and draws each frame | all of them |
 
@@ -86,6 +89,12 @@ A game has its own last position, apart from the one on screen, so looking at ea
 To play at a rank, KataGo's second network says how likely a player of that rank is to choose each point, and one is picked at random with those odds. Whether to pass comes from the strong network, since people often pass too early or too late. At full strength, it plays the strong network's favorite move.
 
 A bad move is found the same way as in a review, by comparing the lead before and after it. That is why KataGo thinks about both positions before it answers. The move gets the `BM` property, the usual mark for a bad move in SGF, and a review also looks for that mark next to the line it is about. This way, moves that were taken back still show up after the game was saved and opened again.
+
+## Puzzles
+
+A puzzle has a tree of its own, apart from the game's, so nothing done there can change the game. Its moves are the ones in the file. A move leads to the solution when a position that is marked as solved comes after it, and every such move counts as right. Other moves are added to the tree when they are played, where nothing marked can follow, so they need no rule of their own. The other side takes the first answer that still leads to the solution, or after a wrong move the first one there is.
+
+A set is one file with many games. Only the open set is kept in memory, as text with the place where each puzzle begins, and a puzzle is parsed when it is shown. Adding a set copies the puzzles that can be read, so one broken file in a folder doesn't matter.
 
 ## Reviewing
 

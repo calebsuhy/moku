@@ -21,6 +21,9 @@ bool moku_sgf_parse(moku_tree* t, const char* text, moku_sgf_error* error);
 // moku_sgf_parse on the contents of the file at path
 bool moku_sgf_load(moku_tree* t, const char* path, moku_sgf_error* error);
 
+// how many games there are in text; fills starts with where the first max of them begin
+size_t moku_sgf_games(const char* text, size_t* starts, size_t max);
+
 // writes the whole tree to file as one game
 void moku_sgf_write(const moku_tree* t, FILE* file);
 

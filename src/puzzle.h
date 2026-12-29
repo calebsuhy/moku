@@ -1,0 +1,49 @@
+// one puzzle: plays the other side from the lines in its file, and tells right moves from wrong ones
+#ifndef MOKU_PUZZLE_H
+#define MOKU_PUZZLE_H
+
+#include <stdbool.h>
+
+#include "tree.h"
+
+typedef enum moku_puzzle_state {
+    MOKU_PUZZLE_ASKING,  // waits for a move, or is about to answer one
+    MOKU_PUZZLE_WRONG,   // the last move doesn't work
+    MOKU_PUZZLE_SOLVED,
+    MOKU_PUZZLE_SHOWING, // plays the line by itself
+    MOKU_PUZZLE_SHOWN
+} moku_puzzle_state;
+
+typedef struct moku_puzzle {
+    moku_tree tree;     // with the position on screen at its cursor
+    moku_puzzle_state state;
+    moku_node* start;   // where the first move is to be found
+    moku_node* back;    // the position before a wrong move
+    int color;          // who has to find the moves
+    bool marked;        // whether the file says which moves are right; if not, its main line is
+    bool missed;        // whether there was a wrong move, or the line was shown
+    double next;        // when the next move is made without the player, or 0
+} moku_puzzle;
+
+// reads the first game in text; false when it can't be read or has no moves, and p is empty then
+bool moku_puzzle_open(moku_puzzle* p, const char* text);
+
+// frees everything and leaves p empty
+void moku_puzzle_close(moku_puzzle* p);
+
+// whether the player can move at point now
+bool moku_puzzle_can_play(const moku_puzzle* p, int point);
+
+// plays there for the player; false when that isn't possible
+bool moku_puzzle_play(moku_puzzle* p, int point, double now);
+
+// takes back a wrong move, or starts over at the end
+void moku_puzzle_retry(moku_puzzle* p);
+
+// plays the rest of the right line, without a wrong move, or all of it at the end
+void moku_puzzle_show(moku_puzzle* p, double now);
+
+// makes the next move when it is time; returns whether it did
+bool moku_puzzle_update(moku_puzzle* p, double now);
+
+#endif

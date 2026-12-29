@@ -348,6 +348,28 @@ bool moku_sgf_load(moku_tree* t, const char* path, moku_sgf_error* error) {
     return ok;
 }
 
+size_t moku_sgf_games(const char* text, size_t* starts, size_t max) {
+    size_t n = 0;
+    int depth = 0;
+    for (const char* p = text; *p != '\0'; p++) {
+        if (*p == '(') {
+            if (depth == 0) {
+                if (n < max) starts[n] = (size_t)(p - text);
+                n++;
+            }
+            depth++;
+        }
+        else if (*p == ')' && depth > 0) {
+            depth--;
+        }
+        else if (*p == '[' && depth > 0) {
+            while (p[1] != '\0' && p[1] != ']') p += (p[1] == '\\' && p[2] != '\0') ? 2 : 1;
+        }
+    }
+
+    return n;
+}
+
 // writing
 
 static void write_node(const moku_node* node, const moku_node* root, FILE* file) {

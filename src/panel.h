@@ -12,6 +12,7 @@
 #include "report.h"
 #include "score.h"
 #include "settings.h"
+#include "shelf.h"
 #include "tree.h"
 
 // what a click on the board does while editing
@@ -33,7 +34,8 @@ typedef enum moku_tab {
     MOKU_TAB_ANALYZE,
     MOKU_TAB_EDIT,
     MOKU_TAB_REVIEW,
-    MOKU_TAB_PLAY
+    MOKU_TAB_PLAY,
+    MOKU_TAB_PUZZLES
 } moku_tab;
 
 typedef struct moku_panel {
@@ -51,6 +53,7 @@ typedef struct moku_panel {
     int tool;         // the moku_tool, which only counts in the edit tab
     moku_report report;
     moku_match match;
+    moku_shelf shelf;
     moku_match_action action; // set to what was clicked in the play tab
     bool info;        // set when the button for the game info is clicked
     bool accept;      // set when the button that saves the count is

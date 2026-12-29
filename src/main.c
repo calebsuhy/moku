@@ -45,6 +45,9 @@ typedef struct app {
     char settings_path[MOKU_PATH_MAX];
     bool remember;           // whether settings_path could be found
 
+    bool looked;             // whether the sets of puzzles were looked for
+    moku_dialog adding;      // for choosing another one
+
     int seen_messages;
     double message_until;    // when the last message goes away
 
@@ -81,6 +84,12 @@ static void start_engine(app* m) {
     snprintf(m->human, sizeof(m->human), "%s", FileExists(human) ? human : "");
     paths.human = (m->human[0] != '\0') ? m->human : NULL;
     moku_engine_start(&m->engine, &paths);
+}
+
+// the puzzle on the board, or NULL while that has the game
+static const moku_puzzle* on_board(const app* m) {
+    const moku_shelf* s = &m->panel.shelf;
+    return (m->panel.tab == MOKU_TAB_PUZZLES && s->playing && s->puzzle.start != NULL) ? &s->puzzle : NULL;
 }
 
 // whether what katago thinks has to stay a secret for now
@@ -173,6 +182,7 @@ static bool update_files(app* m) {
         m->shown = NULL; // it is gone
         m->resumed = NULL;
         m->play = (moku_play){ 0 };
+        if (m->panel.tab == MOKU_TAB_PUZZLES) m->panel.tab = MOKU_TAB_ANALYZE; // where the game can be seen
         if (action == MOKU_NEW && m->starting) start_game(m, true);
     }
     if (m->files.pending == MOKU_NOTHING) m->starting = false; // it was canceled, or it is done
@@ -189,7 +199,7 @@ static bool update_files(app* m) {
 
 // seconds since the last move was made, or a long time when it isn't to be seen moving
 static float time_moving(app* m) {
-    const moku_node* node = m->tree.cursor;
+    const moku_node* node = (on_board(m) != NULL) ? on_board(m)->tree.cursor : m->tree.cursor;
     double now = GetTime();
     if (node != m->shown) {
         bool held = now - m->reached < 0.15; // an arrow key, which goes through many moves quickly
@@ -222,6 +232,7 @@ static bool in_game(const app* m) {
 }
 
 static void start_count(app* m) {
+    if (m->panel.tab == MOKU_TAB_PUZZLES) m->panel.tab = MOKU_TAB_ANALYZE;
     if (m->score.node != m->tree.cursor) moku_score_start(&m->score, &m->tree);
     m->resumed = NULL;
 }
@@ -233,7 +244,7 @@ static void read_shortcuts(app* m) {
     if (IsKeyPressed(KEY_O)) m->item = MOKU_MENU_OPEN;
     if (IsKeyPressed(KEY_S)) m->item = shift ? MOKU_MENU_SAVE_AS : MOKU_MENU_SAVE;
     if (IsKeyPressed(KEY_COMMA)) m->item = MOKU_MENU_SETTINGS;
-    if (IsKeyPressed(KEY_Z) && !m->panel.typing) {
+    if (IsKeyPressed(KEY_Z) && !m->panel.typing && on_board(m) == NULL) {
         moku_panel_commit(&m->panel, &m->tree);
         if (m->play.on) moku_play_take_back(&m->play, &m->tree);
         else if (shift) moku_tree_redo(&m->tree);
@@ -254,6 +265,14 @@ static void pass(app* m) {
 // the other keys
 static void read_keys(app* m) {
     moku_tree* t = &m->tree;
+    moku_shelf* s = &m->panel.shelf;
+    if (on_board(m) != NULL) {
+        bool over = s->puzzle.state == MOKU_PUZZLE_SOLVED || s->puzzle.state == MOKU_PUZZLE_SHOWN;
+        bool enter = IsKeyPressed(KEY_ENTER);
+        if (enter && over && s->at + 1 < s->books.list[s->books.open].n) moku_shelf_go(s, s->at + 1);
+        else if (enter && s->puzzle.state == MOKU_PUZZLE_WRONG) moku_puzzle_retry(&s->puzzle);
+        return; // the others are for the game
+    }
     if (IsKeyPressed(KEY_K)) start_engine(m);
     if (IsKeyPressed(KEY_SPACE)) {
         if (m->play.on) m->play.show = !m->play.show;
@@ -293,7 +312,7 @@ static void lay_out(app* m) {
     int bar = MOKU_MENU_HEIGHT + ((m->panel_w > 0) ? 0 : (int)ceilf(moku_render_status_height()));
     int w = screen_w - m->panel_w;
     int h = screen_h - bar;
-    m->grid = moku_render_grid(w, h, m->tree.root->board.n);
+    m->grid = moku_render_grid(w, h, (on_board(m) != NULL) ? on_board(m)->start->board.n : m->tree.root->board.n);
     m->grid.y0 += bar; // move the board down past the bar
 }
 
@@ -307,6 +326,17 @@ static void read_mouse(app* m) {
     int col;
     int row;
     if (m->blocked || !moku_grid_hit(&m->grid, mouse.x, mouse.y, &col, &row)) {
+        return;
+    }
+    moku_shelf* s = &m->panel.shelf;
+    if (m->panel.tab == MOKU_TAB_PUZZLES && s->playing) {
+        if (s->puzzle.start == NULL) return; // the game is on the board, but it isn't its turn
+        m->p = moku_board_point(&s->puzzle.start->board, col, row);
+        m->can_play = moku_puzzle_can_play(&s->puzzle, m->p);
+        if (m->can_play && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && moku_puzzle_play(&s->puzzle, m->p, GetTime())) {
+            m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0);
+            m->can_play = false;
+        }
         return;
     }
     m->p = moku_board_point(&t->cursor->board, col, row);
@@ -334,7 +364,8 @@ static void read_mouse(app* m) {
 
 // the board and everything on it; a may be NULL
 static void draw_board(const app* m, const moku_analysis* a, float since) {
-    const moku_node* node = m->tree.cursor;
+    const moku_puzzle* puzzle = on_board(m);
+    const moku_node* node = (puzzle != NULL) ? puzzle->tree.cursor : m->tree.cursor;
     const moku_board* b = &node->board;
     const moku_view* view = &m->settings.view;
     const moku_analysis* hints = (moku_tree_passes(&m->tree) >= 2 || m->panel.tab == MOKU_TAB_EDIT) ? NULL : a;
@@ -344,7 +375,7 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
     }
 
     moku_render_board(&m->grid, view->coordinates);
-    bool ending = game_over(m) && since < MOKU_END; // which says so before it shows the count
+    bool ending = puzzle == NULL && game_over(m) && since < MOKU_END; // which says so before it shows the count
     if (m->score.node != NULL && !ending) {
         moku_render_score(&m->grid, &m->score);
         return;
@@ -369,9 +400,9 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
 
     if (!view->suggestions) hints = NULL;
     if (hints != NULL) moku_render_suggestions(&m->grid, hints);
-    moku_render_variations(&m->grid, node, hints);
+    if (puzzle == NULL) moku_render_variations(&m->grid, node, hints); // which would give it away
     moku_render_marks(&m->grid, b, &marks);
-    int ghost = m->can_play ? b->to_move : MOKU_EMPTY;
+    int ghost = !m->can_play ? MOKU_EMPTY : (puzzle != NULL) ? puzzle->color : b->to_move;
     if (m->tool && m->p != MOKU_NO_POINT && b->cells[m->p] == MOKU_EMPTY) {
         ghost = (m->panel.tool == MOKU_TOOL_BLACK) ? MOKU_BLACK : (m->panel.tool == MOKU_TOOL_WHITE) ? MOKU_WHITE : MOKU_EMPTY;
     }
@@ -382,8 +413,8 @@ static void draw_board(const app* m, const moku_analysis* a, float since) {
 
 // a pass, over everything else on the board since it starts out large
 static void draw_pass(const app* m, float since) {
-    const moku_node* node = m->tree.cursor;
-    bool over = game_over(m);
+    const moku_node* node = (on_board(m) != NULL) ? on_board(m)->tree.cursor : m->tree.cursor;
+    bool over = on_board(m) == NULL && game_over(m);
     if ((m->score.node == NULL || over) && node->color != MOKU_EMPTY && node->point == MOKU_NO_POINT) {
         moku_render_pass(&m->grid, node->color, over, moku_tree_prop(node, "BM") != NULL, since);
     }
@@ -425,7 +456,7 @@ static void draw_controls(app* m, const moku_analysis* a) {
     Color light = (ready && m->analyst.on) ? (Color){ 76, 195, 138, 255 } : (ready || m->engine.state == MOKU_ENGINE_STARTING) ? MOKU_ACCENT : MOKU_BAD;
     if (m->panel_w > 0) {
         // with how often it looked at this position, and how many it looks at in a second
-        const moku_analysis* n = (ready && m->analyst.on && !hidden(m)) ? m->tree.cursor->analysis : NULL;
+        const moku_analysis* n = (ready && m->analyst.on && !hidden(m) && on_board(m) == NULL) ? m->tree.cursor->analysis : NULL;
         double speed = (ready && m->analyst.on) ? m->analyst.speed : 0.0;
         char visits[32] = "";
         if (n != NULL) snprintf(visits, sizeof(visits), ", %d visits", n->visits);
@@ -465,6 +496,26 @@ static void follow_match(app* m) {
     m->panel.action = MOKU_MATCH_NOTHING;
 }
 
+// adds the puzzles at path to the sets
+static void add_set(app* m, const char* path) {
+    moku_shelf_close(&m->panel.shelf); // to see it in the list
+    if (moku_books_add(&m->panel.shelf.books, path)) moku_books_find(&m->panel.shelf.books, m->settings_path);
+}
+
+// finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
+static void update_puzzles(app* m) {
+    moku_shelf* s = &m->panel.shelf;
+    if (m->panel.tab == MOKU_TAB_PUZZLES && !m->looked) {
+        moku_books_find(&s->books, m->remember ? m->settings_path : "");
+        m->looked = true;
+    }
+    moku_dialog_poll(&m->adding);
+    if (m->adding.state == MOKU_DIALOG_CHOSEN) add_set(m, m->adding.path);
+    if (m->adding.state == MOKU_DIALOG_FAILED) snprintf(s->books.message, sizeof(s->books.message), "Install zenity or kdialog to choose files, or drop one here");
+    if (m->adding.state != MOKU_DIALOG_OPEN) m->adding.state = MOKU_DIALOG_CLOSED;
+    if (on_board(m) != NULL && moku_puzzle_update(&s->puzzle, GetTime())) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0);
+}
+
 // does what was asked for; after drawing, since a dialog on a mac doesn't return until it is closed
 static void follow_up(app* m) {
     if (m->item != MOKU_MENU_NONE || WindowShouldClose() || IsFileDropped()) moku_panel_commit(&m->panel, &m->tree);
@@ -491,10 +542,15 @@ static void follow_up(app* m) {
     follow_match(m);
     if (m->panel.info) moku_menu_open_info(&m->info, &m->tree);
     m->panel.info = false;
+    if (m->panel.shelf.add) moku_dialog_open(&m->adding);
+    m->panel.shelf.add = false;
     if (WindowShouldClose()) moku_files_quit(&m->files, &m->tree);
     if (IsFileDropped()) {
         FilePathList dropped = LoadDroppedFiles();
-        if (!m->blocked) moku_files_open(&m->files, &m->tree, dropped.paths[0]);
+        if (!m->blocked && m->panel.tab == MOKU_TAB_PUZZLES) {
+            for (unsigned int i = 0; i < dropped.count; i++) add_set(m, dropped.paths[i]);
+        }
+        else if (!m->blocked) moku_files_open(&m->files, &m->tree, dropped.paths[0]);
         UnloadDroppedFiles(dropped);
     }
 }
@@ -578,6 +634,7 @@ int main(int argc, char** argv) {
         else if (!m.blocked && !m.panel.typing && m.panel.report.typing == 0) read_keys(&m); // unless something is being typed
 
         analyze(&m);
+        update_puzzles(&m);
 
         lay_out(&m);
         read_mouse(&m);
@@ -586,7 +643,7 @@ int main(int argc, char** argv) {
         moku_ui_update();
         BeginDrawing();
         ClearBackground(MOKU_BACKGROUND);
-        const moku_analysis* a = (m.analyst.on && !hidden(&m)) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
+        const moku_analysis* a = (m.analyst.on && !hidden(&m) && on_board(&m) == NULL) ? m.tree.cursor->analysis : NULL; // after the moves, which change the cursor
         float since = time_moving(&m);
         if (m.lands > 0.0 && GetTime() >= m.lands) {
             if (m.settings.sound) moku_sound_play();
@@ -612,8 +669,11 @@ int main(int argc, char** argv) {
     if (m.remember && m.window.open) moku_settings_save(&m.settings, m.settings_path);
     moku_dialog_stop(&m.files.dialog);
     moku_dialog_stop(&m.window.dialog);
+    moku_dialog_stop(&m.adding);
     moku_engine_stop(&m.engine);
     moku_panel_reset(&m.panel);
+    moku_shelf_close(&m.panel.shelf);
+    moku_books_free(&m.panel.shelf.books);
     moku_review_reset(&m.review);
     moku_tree_free(&m.tree);
     moku_sound_shutdown();

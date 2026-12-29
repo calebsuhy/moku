@@ -86,6 +86,16 @@ The list also has the moves you took back after moku stopped you during a game, 
 
 A review is saved in the game's file, with everything KataGo found, so it is all there when you open the game again. This makes the file larger, and other programs skip it. If the game was changed somewhere else, moku ignores the numbers that no longer fit.
 
+## Puzzles
+
+The Puzzles tab has your sets of puzzles. Add one with "Add set", or drop a game file there, or a folder of them, which becomes one set. Sets are ordinary SGF files with a game for each puzzle. moku keeps its own copies in the `puzzles` folder next to its settings, and deleting a file there removes that set.
+
+Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the answer that shows why, if the file has one. "Try again" takes back only that move, and "Show why" plays the rest of the solution. Your game stays as it is in the meantime, and is back when you switch to another tab.
+
+moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
+
+[Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
+
 ## Counting
 
 After two passes, or with the Count button, moku shows which stones KataGo thinks are dead, whose each point is, and the score. Click stones to switch them between dead and alive, and click an empty area to leave it out or count it again.

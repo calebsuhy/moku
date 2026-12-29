@@ -1,7 +1,9 @@
+#define _XOPEN_SOURCE 700 // for mkdir
 #include "io.h"
 
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 char* moku_io_read(const char* path, long limit) {
     FILE* file = fopen(path, "rb");
@@ -51,4 +53,19 @@ bool moku_io_replace(const char* path, void (*write)(const void* what, FILE* fil
     free(temp);
 
     return ok;
+}
+
+void moku_io_make_folders(const char* path) {
+    size_t size = strlen(path) + 1;
+    char* folder = malloc(size);
+    if (folder == NULL) {
+        return;
+    }
+    memcpy(folder, path, size);
+    for (char* slash = strchr(folder + 1, '/'); slash != NULL; slash = strchr(slash + 1, '/')) {
+        *slash = '\0';
+        mkdir(folder, 0755); // fails when it is there already, and any other problem shows up when the file is opened
+        *slash = '/';
+    }
+    free(folder);
 }

@@ -565,26 +565,29 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     float x = area.x + gap;
     float y = area.y + gap;
     float width = area.width - 2.0f * gap;
-    draw_info(p, (Rectangle){ x, y, width, 128.0f }, t, a, s->animate);
+    bool solving = p->tab == MOKU_TAB_PUZZLES && p->shelf.playing;
+    if (solving) moku_shelf_draw_title(&p->shelf, (Rectangle){ x, y, width, 128.0f });
+    else draw_info(p, (Rectangle){ x, y, width, 128.0f }, t, a, s->animate);
     y += 128.0f + 4.0f;
 
     float tabs = 34.0f + gap;
     Rectangle under = { x, y + tabs, width, middle };
     p->hovered = -1;
+    if (p->tab != MOKU_TAB_REVIEW || p->score != NULL) p->report.typing = 0;
     if (p->score != NULL) {
-        p->report.typing = 0;
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t);
     }
     else {
-        moku_ui_tabs((Rectangle){ x, y, width, 34.0f }, "Analyze;Edit;Review;Play", &p->tab);
-        if (p->tab == MOKU_TAB_REVIEW) {
-            // it takes the place of the tree and the comment
+        moku_ui_tabs((Rectangle){ x, y, width, 34.0f }, "Analyze;Edit;Review;Play;Puzzles", &p->tab);
+        if (p->tab == MOKU_TAB_REVIEW || p->tab == MOKU_TAB_PUZZLES) {
+            // these take the place of the tree and the comment
             p->typing = false;
             moku_panel_commit(p, t);
-            moku_report_draw(&p->report, (Rectangle){ x, y + tabs, width, area.y + area.height - gap - y - tabs }, p->mouse, t, p->review, &s->review);
+            Rectangle rest = { x, y + tabs, width, area.y + area.height - gap - y - tabs };
+            if (p->tab == MOKU_TAB_REVIEW) moku_report_draw(&p->report, rest, p->mouse, t, p->review, &s->review);
+            else moku_shelf_draw(&p->shelf, rest, p->mouse);
             return;
         }
-        p->report.typing = 0;
         if (p->tab == MOKU_TAB_EDIT) draw_tools(p, under, t);
         else if (p->tab == MOKU_TAB_PLAY) p->action = moku_match_draw(&p->match, under, p->play, &s->play, t);
         else draw_analysis(p, under, t, a, &s->view, katago, point);

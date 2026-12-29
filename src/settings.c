@@ -1,4 +1,4 @@
-#define _XOPEN_SOURCE 700 // for mkdir and access
+#define _XOPEN_SOURCE 700 // for access
 #include "settings.h"
 #include "io.h"
 #include "rules.h"
@@ -9,7 +9,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #define FILE_LIMIT 65536 // far more than the settings need
@@ -126,17 +125,6 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     return true;
 }
 
-// makes every folder on the way to path
-static void make_folders(const char* path) {
-    char folder[MOKU_PATH_MAX];
-    snprintf(folder, sizeof(folder), "%s", path);
-    for (char* slash = strchr(folder + 1, '/'); slash != NULL; slash = strchr(slash + 1, '/')) {
-        *slash = '\0';
-        mkdir(folder, 0755); // fails when it is there already, and any other problem shows up when the file is opened
-        *slash = '/';
-    }
-}
-
 static void write_text(const void* text, FILE* file) {
     fprintf(file, "%s\n", (const char*)text);
 }
@@ -173,7 +161,7 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         return false;
     }
 
-    make_folders(path);
+    moku_io_make_folders(path);
     ok = moku_io_replace(path, write_text, text);
     cJSON_free(text);
 

@@ -12,4 +12,7 @@ char* moku_io_read(const char* path, long limit);
 // returns false and leaves the old file alone when anything fails
 bool moku_io_replace(const char* path, void (*write)(const void* what, FILE* file), const void* what);
 
+// makes the folders that the file at path goes in
+void moku_io_make_folders(const char* path);
+
 #endif
