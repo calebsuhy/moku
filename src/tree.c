@@ -47,8 +47,7 @@ struct moku_change {
     moku_board* new_board;
 };
 
-// the node after this one when going through everything under top, starting with top itself; NULL at the end
-static moku_node* next_under(const moku_node* node, const moku_node* top) {
+moku_node* moku_tree_walk(const moku_node* node, const moku_node* top) {
     if (node->first_child != NULL) {
         return node->first_child;
     }
@@ -62,7 +61,7 @@ static moku_node* next_under(const moku_node* node, const moku_node* top) {
 // nodes in the tree under top, counting top
 static int count_nodes(const moku_node* top) {
     int n = 0;
-    for (const moku_node* node = top; node != NULL; node = next_under(node, top)) {
+    for (const moku_node* node = top; node != NULL; node = moku_tree_walk(node, top)) {
         n++;
     }
 
@@ -488,13 +487,13 @@ bool moku_tree_promote(moku_tree* t) {
 }
 
 void moku_tree_forget_analysis(moku_tree* t) {
-    for (moku_node* node = t->root; node != NULL; node = next_under(node, t->root)) {
+    for (moku_node* node = t->root; node != NULL; node = moku_tree_walk(node, t->root)) {
         node->analysis = NULL;
         node->refused = false;
     }
     for (int i = 0; i < t->n_changes; i++) { // and what undo could bring back
         moku_node* top = t->changes[i].node;
-        for (moku_node* node = top; node != NULL; node = next_under(node, top)) {
+        for (moku_node* node = top; node != NULL; node = moku_tree_walk(node, top)) {
             node->analysis = NULL;
             node->refused = false;
         }

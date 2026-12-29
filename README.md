@@ -84,7 +84,7 @@ A quick look at a move can be off by a few points, so "Double-check the biggest 
 
 The list also has the moves you took back after moku stopped you during a game, since those are mistakes too. They don't count in the points lost, and "Include moves I took back" leaves them out.
 
-A review isn't saved with the game.
+A review is saved in the game's file, with everything KataGo found, so it is all there when you open the game again. This makes the file larger, and other programs skip it. If the game was changed somewhere else, moku ignores the numbers that no longer fit.
 
 ## Counting
 

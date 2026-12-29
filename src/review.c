@@ -1,9 +1,12 @@
 #include "review.h"
+#include "sgf.h"
 
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define END "MOKUEND" // the property that marks where the line of a finished review ends
 
 // makes room for n nodes in the line
 static bool reserve(moku_review* r, int n) {
@@ -69,6 +72,18 @@ bool moku_review_update(moku_review* r, const moku_tree* t) {
 void moku_review_reset(moku_review* r) {
     free(r->line);
     *r = (moku_review){ 0 };
+}
+
+// the position a finished review ended with, or NULL
+static moku_node* find_end(const moku_tree* t) {
+    moku_node* node = t->root;
+    while (node != NULL && moku_tree_prop(node, END) == NULL) node = moku_tree_walk(node, t->root);
+    return node;
+}
+
+void moku_review_restore(moku_review* r, const moku_tree* t) {
+    r->through = find_end(t);
+    r->last = r->through;
 }
 
 void moku_review_start(moku_review* r, const moku_tree* t) {
@@ -168,7 +183,7 @@ moku_progress moku_review_progress(const moku_review* r, const moku_review_optio
     return p;
 }
 
-moku_node* moku_review_next(moku_review* r, const moku_tree* t, const moku_review_options* o, int* visits) {
+moku_node* moku_review_next(moku_review* r, moku_tree* t, const moku_review_options* o, int* visits) {
     if (!r->running) {
         return NULL;
     }
@@ -205,6 +220,11 @@ moku_node* moku_review_next(moku_review* r, const moku_tree* t, const moku_revie
         return node;
     }
     r->running = false;
+    moku_node* end = r->line[r->n_line - 1];
+    moku_node* old = find_end(t);
+    if (old != NULL && old != end) moku_sgf_set_text(t, old, END, "");
+    if (old != end) moku_sgf_set_text(t, end, END, "1");
+    t->changed = true;
 
     return NULL;
 }

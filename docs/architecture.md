@@ -10,13 +10,14 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `tree` | a game with its variations, superko, and the position on screen | `board`, `arena` |
 | `setup` | edits a position by hand: stones, whose turn it is, and marks | `tree`, `board`, `sgf` |
 | `io` | reads a whole file, and replaces one safely | |
-| `sgf` | reads a game file into a tree and writes it back | `tree`, `board`, `arena`, `io` |
 | `rules` | rules and komi as game files give them | `tree` |
+| `saved` | turns KataGo's numbers for a position into text for the game's file and back | `analysis`, `rules`, `tree`, `arena` |
+| `sgf` | reads a game file into a tree and writes it back | `saved`, `tree`, `board`, `arena`, `io` |
 | `process` | runs another program with pipes to its input and from its output | |
 | `engine` | runs KataGo and trades lines of text with it | `process` |
 | `analysis` | asks KataGo about one position at a time and keeps its answers in the tree | `engine`, `rules`, `tree`, `board`, `grid` |
 | `play` | the rules of a game against KataGo: whose turn it is, which move it makes, and when to stop the player | `analysis`, `setup`, `sgf`, `tree` |
-| `review` | decides what KataGo looks at to review a game, and finds the mistakes | `analysis`, `tree` |
+| `review` | decides what KataGo looks at to review a game, and finds the mistakes | `analysis`, `sgf`, `tree` |
 | `score` | counts the points of a finished game | `analysis`, `rules`, `tree`, `board` |
 | `layout` | decides where each move goes when the tree is drawn | `tree` |
 | `edit` | the text of a comment being typed: cursor, selection, and lines | |
@@ -54,6 +55,8 @@ The reader is a recursive descent parser with one function per grammar rule. A n
 
 Files are read leniently, since real ones break the rules. The moves in a file are played even if they break the ko rule, and are only refused when they are off the board or suicide. A node that adds or removes stones and also has a move becomes two nodes, so every node is one or the other.
 
+What KataGo thinks of a position goes in the `MOKU` property of its node, and becomes an analysis again when the file is read. It starts with a version and a check, which is a hash of everything KataGo was told: the stones, whose turn it is, captures, rules, and komi. When the check doesn't match, someone changed the game since, and the numbers are left out. Damaged ones are too, while a version moku doesn't know stays in the file as it is. Everything comes back exactly, except for the owner of each point, which is rounded to a single character.
+
 ## Opening and saving
 
 `files` holds one action that waits, such as closing, until the question about unsaved changes is answered and any file is chosen. It never touches the game on screen itself. It hands a new tree to `main`, which is the only place where the old one is freed, after KataGo and the panel have let go of it.
@@ -86,7 +89,7 @@ A bad move is found the same way as in a review, by comparing the lead before an
 
 ## Reviewing
 
-A review is only an order in which to ask KataGo about positions: first each one on the line that doesn't have enough visits yet, and then those around the biggest mistakes again. The answers go in the tree like all others, so a review can stop and continue at any time, and the graph and the list are found again from the tree every frame.
+A review is only an order in which to ask KataGo about positions: first each one on the line that doesn't have enough visits yet, and then those around the biggest mistakes again. The answers go in the tree like all others, so a review can stop and continue at any time, and the graph and the list are found again from the tree every frame. When it finishes, the last position gets the `MOKUEND` property, so a saved review is about the same line after the game is opened again.
 
 A move loses the difference between Black's lead before it and after it, or nothing if it was KataGo's first choice. Both numbers come from separate searches and are a bit off, so among hundreds of moves some always look like mistakes by chance. That is what the second step is for. It can turn up new ones as well, so there is a limit on how many positions it takes.
 

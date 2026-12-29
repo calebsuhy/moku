@@ -99,17 +99,10 @@ void moku_font_need(const char* text) {
 }
 
 void moku_font_need_all(const moku_tree* t) {
-    const moku_node* node = t->root;
-    while (node != NULL) {
+    for (const moku_node* node = t->root; node != NULL; node = moku_tree_walk(node, t->root)) {
         for (const moku_prop* prop = node->props; prop != NULL; prop = prop->next) {
             for (const moku_value* value = prop->values; value != NULL; value = value->next) moku_font_need(value->text);
         }
-        const moku_node* next = node->first_child;
-        while (next == NULL && node != NULL) {
-            next = node->next_sibling;
-            node = node->parent;
-        }
-        node = next;
     }
 }
 

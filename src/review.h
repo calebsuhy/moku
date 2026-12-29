@@ -46,12 +46,15 @@ bool moku_review_update(moku_review* r, const moku_tree* t);
 // forgets the game and frees the line; call before its tree is freed
 void moku_review_reset(moku_review* r);
 
+// picks up a review that was saved with the game; call after a reset, when a game was opened
+void moku_review_restore(moku_review* r, const moku_tree* t);
+
 // starts or continues, with the variation on screen when that is another one
 void moku_review_start(moku_review* r, const moku_tree* t);
 
 // the position katago should think about now, and for how many visits, or NULL when there is none; the one on screen
-// goes first, and running ends after the last one
-moku_node* moku_review_next(moku_review* r, const moku_tree* t, const moku_review_options* o, int* visits);
+// goes first, and after the last one running ends and the tree has changes to save
+moku_node* moku_review_next(moku_review* r, moku_tree* t, const moku_review_options* o, int* visits);
 
 moku_progress moku_review_progress(const moku_review* r, const moku_review_options* o);
 

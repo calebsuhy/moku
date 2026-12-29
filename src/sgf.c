@@ -1,5 +1,6 @@
 #include "sgf.h"
 #include "io.h"
+#include "saved.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -266,6 +267,7 @@ static bool read_node(reader* r) {
         }
     }
     r->line = end_line;
+    moku_saved_read(t, node);
 
     return true;
 }
@@ -348,7 +350,7 @@ bool moku_sgf_load(moku_tree* t, const char* path, moku_sgf_error* error) {
 
 // writing
 
-static void write_node(const moku_node* node, FILE* file) {
+static void write_node(const moku_node* node, const moku_node* root, FILE* file) {
     fputc(';', file);
     if (node->parent == NULL) {
         if (moku_tree_prop(node, "GM") == NULL) fputs("GM[1]", file);
@@ -364,30 +366,34 @@ static void write_node(const moku_node* node, FILE* file) {
         fputc(']', file);
     }
     for (const moku_prop* prop = node->props; prop != NULL; prop = prop->next) {
+        if (node->analysis != NULL && strcmp(prop->id, MOKU_SAVED) == 0) {
+            continue; // it is written again below
+        }
         fputs(prop->id, file);
         for (const moku_value* value = prop->values; value != NULL; value = value->next) {
             fprintf(file, "[%s]", value->text);
         }
     }
+    if (node->analysis != NULL) moku_saved_write(node, root, file);
 }
 
 // writes node and everything after it as one "(...)"
-static void write_tree(const moku_node* node, FILE* file) {
+static void write_tree(const moku_node* node, const moku_node* root, FILE* file) {
     fputc('(', file);
-    write_node(node, file);
+    write_node(node, root, file);
     while (node->first_child != NULL && node->first_child->next_sibling == NULL) {
         node = node->first_child;
-        write_node(node, file);
+        write_node(node, root, file);
     }
     for (const moku_node* child = node->first_child; child != NULL; child = child->next_sibling) {
         fputc('\n', file);
-        write_tree(child, file);
+        write_tree(child, root, file);
     }
     fputc(')', file);
 }
 
 void moku_sgf_write(const moku_tree* t, FILE* file) {
-    write_tree(t->root, file);
+    write_tree(t->root, t->root, file);
     fputc('\n', file);
 }
 

@@ -168,6 +168,7 @@ static bool update_files(app* m) {
         moku_review_reset(&m->review);
         moku_tree_free(&m->tree);
         m->tree = loaded;
+        moku_review_restore(&m->review, &m->tree);
         moku_font_need_all(&m->tree);
         m->shown = NULL; // it is gone
         m->resumed = NULL;
