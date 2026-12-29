@@ -21,6 +21,7 @@ void moku_ui_init(void) {
         GuiSetStyle(DEFAULT, BASE_COLOR_NORMAL + 3 * i, ColorToInt(i == 0 ? MOKU_BUTTON : MOKU_EDGE));
         GuiSetStyle(DEFAULT, TEXT_COLOR_NORMAL + 3 * i, ColorToInt(MOKU_TEXT));
         GuiSetStyle(TOGGLE, BASE_COLOR_NORMAL + 3 * i, 0); // moku_ui_strip shows the chosen one
+        GuiSetStyle(LISTVIEW, TEXT_COLOR_NORMAL + 3 * i, 0); // the corner between two scroll bars
         GuiSetStyle(SLIDER, BORDER_COLOR_NORMAL + 3 * i, ColorToInt(i == 0 ? MOKU_EDGE : MOKU_MUTED)); // the handle of a scroll bar
         for (int box = TEXTBOX; box <= VALUEBOX; box += VALUEBOX - TEXTBOX) { // only what is being typed in has an outline
             GuiSetStyle(box, BORDER_WIDTH, 1);

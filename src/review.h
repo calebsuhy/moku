@@ -26,6 +26,7 @@ typedef struct moku_review {
     int n_all;                  // with the moves after them that are marked as bad and next to the line, not on it
     int max_line;
     moku_node* through;         // the position that decides which variation that is
+    const moku_node* last;      // where the line ends once a review was started, so moves tried after it aren't on it
     int version;                // of the tree when the line was found
     int checks;                 // positions looked at again since it started
     const moku_node* checking;  // the last of them

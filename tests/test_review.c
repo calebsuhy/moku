@@ -57,11 +57,13 @@ static int test_line(void) {
     moku_review_start(&r, &t);
     mu_check(r.n_line == 5); // it is on both
 
-    // new moves at the end belong to it, and deleted ones don't
+    // new moves at the end are a variation until the review is started there, and deleted ones are gone
     moku_tree_end(&t);
     t.cursor = r.line[4];
     mu_check(moku_tree_play(&t, MOKU_BLACK, moku_board_point(&t.root->board, 0, 8)));
-    mu_check(moku_review_update(&r, &t) && r.n_line == 6 && r.line[5] == t.cursor);
+    mu_check(moku_review_update(&r, &t) && r.n_line == 5 && moku_review_find(&r, t.cursor) == -1);
+    moku_review_start(&r, &t);
+    mu_check(r.running && r.n_line == 6 && r.line[5] == t.cursor);
     t.cursor = r.line[3];
     mu_check(moku_tree_delete(&t));
     mu_check(moku_review_update(&r, &t) && r.n_line == 7 && r.line[2] == fork && r.line[3] == fork->first_child);

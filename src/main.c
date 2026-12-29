@@ -205,10 +205,24 @@ static bool game_over(const app* m) {
     return moku_tree_passes(&m->tree) >= 2 && m->resumed != m->tree.cursor;
 }
 
+// whether the game against katago ended here, and its count wasn't accepted yet
+static bool can_go_on(const app* m) {
+    return m->play.over && !m->play.settled && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2;
+}
+
+// whether the position on screen belongs to the game that the result on record is about
+static bool in_game(const app* m) {
+    if (m->play.over) return m->tree.cursor == m->play.at;
+    if (moku_tree_prop(m->tree.root, "RE") == NULL) return true;
+    const moku_node* node = m->tree.cursor;
+    while (node->parent != NULL && node->parent->first_child == node) node = node->parent;
+
+    return node->parent == NULL;
+}
+
 static void start_count(app* m) {
     if (m->score.node != m->tree.cursor) moku_score_start(&m->score, &m->tree);
     m->resumed = NULL;
-    m->panel.tab = MOKU_TAB_ANALYZE; // the count takes its place
 }
 
 // keys with ctrl or cmd
@@ -233,7 +247,7 @@ static void pass(app* m) {
     }
     if (m->play.on || moku_tree_passes(t) < 2) moku_tree_pass(t);
     moku_play_moved(&m->play, t, GetTime());
-    if (moku_tree_passes(t) >= 2 && !m->play.over) start_count(m); // the end of a game is counted anyway
+    if (moku_tree_passes(t) >= 2 && !can_go_on(m)) start_count(m); // the end of a game is counted anyway
 }
 
 // the other keys
@@ -261,7 +275,7 @@ static void read_keys(app* m) {
         else start_count(m);
     }
     if (IsKeyPressed(KEY_P)) pass(m);
-    if (m->score.node != NULL && m->score.final && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
+    if (m->score.node != NULL && m->score.final && in_game(m) && IsKeyPressed(KEY_ENTER)) m->panel.accept = true;
     if (m->score.node != NULL && IsKeyPressed(KEY_ESCAPE)) m->panel.resume = true;
     if (m->panel.tab == MOKU_TAB_EDIT && (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE))) {
         moku_panel_commit(&m->panel, t);
@@ -391,6 +405,8 @@ static void draw_controls(app* m, const moku_analysis* a) {
         m->panel.report.paused = !m->analyst.on;
         m->panel.report.speed = m->analyst.speed;
         m->panel.score = (m->score.node != NULL) ? &m->score : NULL;
+        m->panel.can_accept = in_game(m);
+        m->panel.can_resume = can_go_on(m) || (!m->play.over && moku_tree_passes(&m->tree) >= 2);
         moku_panel_draw(&m->panel, area, &m->tree, a, &m->settings, status, m->can_play ? m->p : MOKU_NO_POINT);
     }
     else {
@@ -400,7 +416,7 @@ static void draw_controls(app* m, const moku_analysis* a) {
 
     const char* message = (GetTime() < m->message_until) ? m->files.message : "";
     if (m->score.node != NULL && m->panel_w == 0) {
-        message = TextFormat(m->score.final ? "%s, Enter saves it, Escape closes" : "Estimate %s, C for final, Escape closes", moku_score_result(&m->score));
+        message = TextFormat(!m->score.final ? "Estimate %s, C for final, Escape closes" : in_game(m) ? "%s, Enter saves it, Escape closes" : "%s, Escape closes", moku_score_result(&m->score));
     }
     bool changed = m->tree.changed || m->panel.edit.changed;
     char katago[96] = "";
@@ -440,6 +456,7 @@ static void follow_match(app* m) {
         case MOKU_MATCH_KEEP: moku_play_keep(p, t); break;
         case MOKU_MATCH_REVIEW:
             m->panel.tab = MOKU_TAB_REVIEW;
+            moku_review_reset(&m->review);
             moku_review_start(&m->review, t);
             m->review.running = false; // only to have the game ready there, so the options can be changed first
             break;
@@ -461,10 +478,12 @@ static void follow_up(app* m) {
         moku_review_start(&m->review, &m->tree);
     }
     m->panel.report.start = false;
-    if (m->panel.accept && m->score.node != NULL) moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
-    if (m->play.over && (m->panel.accept || m->panel.resume)) m->panel.tab = MOKU_TAB_PLAY;
-    if (m->play.over && m->panel.resume) moku_play_resume(&m->play, &m->tree);
-    if (m->panel.resume) m->resumed = m->tree.cursor;
+    if (m->panel.accept && m->score.node != NULL) {
+        moku_sgf_set_text(&m->tree, m->tree.root, "RE", moku_score_result(&m->score));
+        m->play.settled = true;
+    }
+    if (m->panel.resume && (can_go_on(m) || !m->play.over)) m->resumed = m->tree.cursor;
+    if (m->panel.resume && can_go_on(m)) moku_play_resume(&m->play, &m->tree);
     if (m->panel.accept || m->panel.resume) m->score.node = NULL;
     m->panel.accept = false;
     m->panel.resume = false;
@@ -496,7 +515,10 @@ static void analyze(app* m) {
     moku_play_update(&m->play, &m->tree, &m->analyst, &o, GetTime());
     if (m->tree.cursor != before && m->tree.cursor->point != MOKU_NO_POINT) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0); // its move
     if (m->play.bad) m->panel.tab = MOKU_TAB_PLAY;
-    if (m->play.over && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2 && !m->counted) start_count(m);
+    if (m->play.over && m->tree.cursor == m->play.at && moku_tree_passes(&m->tree) >= 2 && !m->counted) {
+        m->panel.tab = MOKU_TAB_PLAY; // which is there again after the count
+        start_count(m);
+    }
     m->counted = m->play.over;
     int speed = (int)fmin(m->analyst.speed * 60.0, 1e9);
     if (abs(speed - m->settings.speed) > m->settings.speed / 5) m->settings.speed = speed; // it changes a little all the time

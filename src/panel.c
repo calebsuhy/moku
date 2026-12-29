@@ -553,10 +553,11 @@ static void draw_score(moku_panel* p, Rectangle r, const moku_tree* t) {
     }
     y += 4.0f;
     moku_ui_text("Click a group to switch it, or an area to leave it out.", x, y + 4.0f, width, MOKU_SMALL, MOKU_MUTED);
+    if (s->final && !p->can_accept) moku_ui_text("This isn't where the game ended, so its result stays.", x, y + 22.0f, width, MOKU_SMALL, MOKU_MUTED);
     float half = (width - gap) / 2.0f;
     y = r.y + r.height - pad - 28.0f;
-    if (s->final && moku_ui_button((Rectangle){ x, y, half, 28.0f }, "Accept", true)) p->accept = true;
-    if (moku_ui_button((Rectangle){ x + half + gap, y, half, 28.0f }, (moku_tree_passes(t) >= 2) ? "Resume" : "Close", false)) p->resume = true;
+    if (s->final && p->can_accept && moku_ui_button((Rectangle){ x, y, half, 28.0f }, "Accept", true)) p->accept = true;
+    if (moku_ui_button((Rectangle){ x + half + gap, y, half, 28.0f }, p->can_resume ? "Resume" : "Close", false)) p->resume = true;
 }
 
 void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_analysis* a, moku_settings* s, const char* katago, int point) {
@@ -571,6 +572,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     Rectangle under = { x, y + tabs, width, middle };
     p->hovered = -1;
     if (p->score != NULL) {
+        p->report.typing = 0;
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t);
     }
     else {
@@ -591,7 +593,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
 
     // the tree is as high as its variations need, and the comment gets the rest
     float rest = area.y + area.height - y - 2.0f * gap;
-    float tree = fminf(fmaxf((float)(p->layout.n_rows + 1) * node_size + 14.0f, 66.0f), floorf(rest * 0.5f));
+    float tree = fminf(fmaxf((float)(p->layout.n_rows + 1) * node_size + 18.0f, 66.0f), floorf(rest * 0.5f));
     draw_tree(p, (Rectangle){ x, y, width, tree }, t);
     y += tree + gap;
     draw_comment(p, (Rectangle){ x, y, width, rest - tree }, t);

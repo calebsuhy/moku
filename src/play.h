@@ -28,6 +28,7 @@ typedef enum moku_look {
 typedef struct moku_play {
     bool on;                // whether a game is going on
     bool over;              // whether one has just ended
+    bool settled;           // and the count at its end was accepted, so it can't go on
     int color;              // the player's
     int rank;
     bool main;              // whether the game is to be the main line

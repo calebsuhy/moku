@@ -76,7 +76,7 @@ On Linux, use `~/.config/moku` instead. Then restart moku, or press K. Without t
 
 ## Reviewing a game
 
-The Review tab has KataGo look at every move of the variation on screen. The graph shows Black's win rate and who was ahead by how much, with a red dot on each of the biggest mistakes, and the list below it shows what was played and what KataGo would have played. Click a mistake to go to the position before it, or the graph to go to any move. The graph scrolls sideways, and "Whole game" fits all of it in at once. You can keep looking around the game while the review runs.
+The Review tab has KataGo look at every move of the variation on screen. The graph shows Black's win rate and who was ahead by how much, with a red dot on each of the biggest mistakes, and the list below it shows what was played and what KataGo would have played. Click a mistake to go to the position before it, or the graph to go to any move. The graph scrolls sideways, and "Whole game" fits all of it in at once. You can keep looking around the game while the review runs. Play a different move to try a variation: the graph shows its win rate next to the game's, and "Back to the game" returns to where you left it.
 
 More depth takes longer, and finds smaller mistakes. The times are based on how fast KataGo has been on this computer.
 
@@ -90,7 +90,7 @@ A review isn't saved with the game.
 
 After two passes, or with the Count button, moku shows which stones KataGo thinks are dead, whose each point is, and the score. Click stones to switch them between dead and alive, and click an empty area to leave it out or count it again.
 
-A final count only includes areas that one color has closed off, and Accept puts its result in the game. An estimate also includes KataGo's guess for the open areas, which is why it can't be saved. moku starts with a final count when both players have passed, or at the end of a game whose file has a result in points, and with an estimate anywhere else. You can always switch.
+A final count only includes areas that one color has closed off, and Accept puts its result in the game. Counting a variation leaves that result alone. An estimate also includes KataGo's guess for the open areas, which is why it can't be saved. moku starts with a final count when both players have passed, or at the end of a game whose file has a result in points, and with an estimate anywhere else. You can always switch.
 
 Territory and captures count under Japanese and Korean rules, and stones and territory under the others. Points in a seki are nobody's when KataGo sees it that way. Without KataGo, every stone starts out alive.
 

@@ -32,7 +32,7 @@ static bool find_line(moku_review* r, const moku_tree* t) {
         }
     }
     int n = before + 1;
-    for (const moku_node* node = through->first_child; node != NULL; node = node->first_child) n++;
+    for (const moku_node* node = through; node != r->last && node->first_child != NULL; node = node->first_child) n++;
     if (!reserve(r, n)) {
         return false;
     }
@@ -74,9 +74,11 @@ void moku_review_reset(moku_review* r) {
 void moku_review_start(moku_review* r, const moku_tree* t) {
     if (moku_review_find(r, t->cursor) == -1) {
         r->through = t->cursor;
+        r->last = NULL;
         r->version = t->version - 1; // so the line is found again
     }
     r->running = moku_review_update(r, t);
+    if (r->running && r->last == NULL) r->last = r->line[r->n_line - 1];
     r->checks = 0;
     r->checking = NULL;
 }

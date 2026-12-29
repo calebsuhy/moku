@@ -41,6 +41,8 @@ typedef struct moku_panel {
     bool waiting;     // whether katago is about to say something about this position
     bool blocked;     // whether a window is in front, so the mouse and keys are not for the panel
     moku_score* score; // the count to show in place of the tabs, or NULL
+    bool can_accept;   // whether it is the count of the game, and not of a variation
+    bool can_resume;   // whether the game goes on when it is closed
 
     moku_review* review;
     moku_play* play;
