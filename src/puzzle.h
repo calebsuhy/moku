@@ -24,6 +24,7 @@ typedef struct moku_puzzle {
     bool marked;        // whether the file says which moves are right; if not, its main line is
     bool missed;        // whether there was a wrong move, or the line was shown
     double next;        // when the next move is made without the player, or 0
+    double pace;        // 1, or more to wait longer for each of those
 } moku_puzzle;
 
 // reads the first game in text; false when it can't be read or has no moves, and p is empty then

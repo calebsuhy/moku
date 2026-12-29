@@ -17,6 +17,7 @@ moku_settings moku_settings_default(void) {
     return (moku_settings){ .visits = 1000, .size = 19, .komi = 6.5, .view = { true, true, false, true },
         .review = { .visits = 100, .mistakes = 5, .check = true, .taken = true },
         .play = { .color = MOKU_BLACK, .rank = 8, .teach = true, .limit = 3 }, // 12 kyu
+        .study = { .puzzles = 10, .kind = MOKU_KIND_BOTH, .turn = true, .again = true, .waits = { 1, 3, 7, 14, 30 }, .speed = 1 },
         .animate = true, .sound = true };
 }
 
@@ -88,6 +89,9 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     double rank = s->play.rank;
     double handicap = s->play.handicap;
     double limit = s->play.limit;
+    double puzzles = s->study.puzzles;
+    double kind = s->study.kind;
+    double pace = s->study.speed;
     read_number(json, "visits", 1, 1000000, 1, &visits);
     read_number(json, "size", 9, 19, 1, &size);
     read_number(json, "komi", -150, 150, 0.5, &s->komi);
@@ -98,6 +102,17 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_number(json, "play_rank", 0, MOKU_FULL_STRENGTH, 1, &rank);
     read_number(json, "play_handicap", 0, 9, 1, &handicap);
     read_number(json, "play_limit", 1, 50, 1, &limit);
+    read_number(json, "practice_puzzles", 0, 1000, 1, &puzzles);
+    read_number(json, "practice_kind", 0, 2, 1, &kind);
+    read_number(json, "puzzle_speed", 0, 2, 1, &pace);
+    const cJSON* waits = cJSON_GetObjectItemCaseSensitive(json, "puzzle_waits");
+    for (int i = 0; i < MOKU_WAITS; i++) {
+        const cJSON* wait = cJSON_GetArrayItem(waits, i);
+        if (cJSON_IsNumber(wait) && wait->valueint >= 1 && wait->valueint <= MOKU_WAIT_MAX) s->study.waits[i] = wait->valueint;
+    }
+    s->study.puzzles = (int)puzzles;
+    s->study.kind = (int)kind;
+    s->study.speed = (int)pace;
     s->visits = (int)visits;
     s->review.visits = (int)review_visits;
     s->review.mistakes = (int)mistakes;
@@ -118,6 +133,8 @@ bool moku_settings_load(moku_settings* s, const char* path) {
     read_bool(json, "review_check", &s->review.check);
     read_bool(json, "review_taken", &s->review.taken);
     read_bool(json, "play_teach", &s->play.teach);
+    read_bool(json, "practice_turn", &s->study.turn);
+    read_bool(json, "puzzle_again", &s->study.again);
     read_bool(json, "animate", &s->animate);
     read_bool(json, "sound", &s->sound);
     cJSON_Delete(json);
@@ -152,6 +169,12 @@ bool moku_settings_save(const moku_settings* s, const char* path) {
         && cJSON_AddNumberToObject(json, "play_handicap", s->play.handicap) != NULL
         && cJSON_AddBoolToObject(json, "play_teach", s->play.teach) != NULL
         && cJSON_AddNumberToObject(json, "play_limit", s->play.limit) != NULL
+        && cJSON_AddNumberToObject(json, "practice_puzzles", s->study.puzzles) != NULL
+        && cJSON_AddNumberToObject(json, "practice_kind", s->study.kind) != NULL
+        && cJSON_AddBoolToObject(json, "practice_turn", s->study.turn) != NULL
+        && cJSON_AddBoolToObject(json, "puzzle_again", s->study.again) != NULL
+        && cJSON_AddItemToObject(json, "puzzle_waits", cJSON_CreateIntArray(s->study.waits, MOKU_WAITS))
+        && cJSON_AddNumberToObject(json, "puzzle_speed", s->study.speed) != NULL
         && cJSON_AddBoolToObject(json, "animate", s->animate) != NULL
         && cJSON_AddBoolToObject(json, "sound", s->sound) != NULL
         && cJSON_AddNumberToObject(json, "speed", s->speed) != NULL;

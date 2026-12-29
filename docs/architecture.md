@@ -29,7 +29,7 @@ Each module knows about one thing, and only `main.c`, `art.c`, `font.c`, `sound.
 | `sound` | makes the sound of a stone and plays it | |
 | `render` | draws the board, stones, marks, analysis, and status line | `art`, `font`, `ui`, `grid`, `board`, `tree`, `setup`, `sgf`, `analysis`, `score` |
 | `dialog` | the system's window for choosing a file, written once per system | `process` |
-| `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `rules`, `sgf`, `tree` |
+| `settings` | what moku remembers between runs, and new games | `io`, `play`, `review`, `study`, `rules`, `sgf`, `tree` |
 | `files` | opens and saves the game on screen, and asks before changes are lost | `dialog`, `settings`, `sgf`, `tree` |
 | `ui` | colors, text, and other drawing the panel and menu share | `art`, `font`, `edit`, `board`, `grid` |
 | `report` | draws the review tab | `ui`, `font`, `render`, `review`, `tree` |
@@ -97,7 +97,7 @@ A puzzle has a tree of its own, apart from the game's, so nothing done there can
 
 A set is one file with many games. Only the open set is kept in memory, as text with the place where each puzzle begins, and a puzzle is parsed when it is shown. Adding a set copies the puzzles that can be read, so one broken file in a folder doesn't matter.
 
-Progress is kept by what a puzzle is instead of where it is: its key is made from the stones and who plays first, so it stays the same when a set is renamed or gets more puzzles. That is why all sets are read once when the tab is first opened. Practice turns the text of a puzzle before it is parsed, so everything after that works on a normal puzzle, and progress always uses the key of the puzzle as it is in the file.
+Progress is kept by what a puzzle is instead of where it is: its key is made from the stones and who plays first, so it stays the same when a set is renamed or gets more puzzles. That is why all sets are read once when the tab is first opened. Practice turns the text of a puzzle before it is parsed, so everything after that works on a normal puzzle, and progress always uses the key of the puzzle as it is in the file. Whether to practice a set is kept in the same list, under a key made from its name.
 
 ## Reviewing
 

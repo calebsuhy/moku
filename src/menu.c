@@ -5,11 +5,12 @@
 #include "ui.h"
 #include "../third_party/raygui.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 static const float pad = 20.0f;
-static const float row = 38.0f;    // between the rows of the settings
+static const float row = 38.0f;    // between the rows of a window
 static const float height = 26.0f; // of buttons and boxes
 
 moku_menu_item moku_menu_draw(float width, const char* name, bool changed, const char* message, const char* katago, Color light) {
@@ -91,9 +92,34 @@ static void draw_komi(float x, float y, double* komi) {
     *komi = (*komi < -150.0) ? -150.0 : (*komi > 150.0) ? 150.0 : *komi;
 }
 
+// two rows: when missed puzzles come back, and how fast the others move
+static void draw_puzzles(moku_settings_window* w, float x, float y, float width, float step, moku_study_options* o) {
+    moku_ui_check(x, y + 5.0f, "Bring missed puzzles back after", &o->again);
+    if (!o->again) GuiDisable();
+    for (int i = 0; i < MOKU_WAITS; i++) {
+        moku_ui_number(&w->typing, (Rectangle){ x + 206.0f + 46.0f * (float)i, y, 40.0f, height }, 2 + i, MOKU_WAIT_MAX, &o->waits[i]);
+    }
+    GuiEnable();
+    moku_ui_text("days", x + 206.0f + 46.0f * MOKU_WAITS + 4.0f, y + 6.0f, 50.0f, MOKU_BODY, MOKU_MUTED);
+
+    y += step;
+    if (w->asking) {
+        moku_ui_text("Forget all progress in every set?", x, y + 6.0f, width - 160.0f, MOKU_BODY, MOKU_ACCENT);
+        bool cancel = moku_ui_button((Rectangle){ x + width - 156.0f, y, 74.0f, height }, "Cancel", false);
+        w->reset = moku_ui_button((Rectangle){ x + width - 74.0f, y, 74.0f, height }, "Reset", true);
+        if (cancel || w->reset) w->asking = false;
+        return;
+    }
+    moku_ui_text("Speed", x, y + 6.0f, indent, MOKU_BODY, MOKU_MUTED);
+    moku_ui_choice((Rectangle){ x + indent, y, 210.0f, height }, "Slow;Normal;Fast", &o->speed);
+    if (moku_ui_button((Rectangle){ x + width - 140.0f, y, 140.0f, height }, "Reset all progress", false)) w->asking = true;
+}
+
 void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     static const int sizes[] = { 19, 13, 9 };
-    Rectangle r = draw_window(560.0f, 382.0f + 2.0f * row);
+    float screen = (float)GetScreenHeight();
+    float step = fminf(row, (screen - 224.0f) / 9.0f); // closer together when the window is small
+    Rectangle r = draw_window(560.0f, 224.0f + 9.0f * step);
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
     float control = x + indent;
@@ -105,35 +131,39 @@ void moku_menu_settings(moku_settings_window* w, moku_settings* s) {
     char* paths[] = { s->katago, s->model, s->config, s->human };
     for (int i = 0; i < 4; i++) {
         draw_path(w, labels[i], paths[i], (i == 3 && !w->human) ? "not found, see the README" : "found by moku", (Rectangle){ x, y, width, height });
-        y += row;
+        y += step;
     }
     moku_ui_text("Visits", x, y + 6.0f, width, MOKU_BODY, MOKU_MUTED);
-    if (!w->typing) w->visits = s->visits;
-    if (GuiValueBox((Rectangle){ control, y, 100.0f, height }, NULL, &w->visits, 0, 1000000, w->typing)) w->typing = !w->typing;
+    moku_ui_number(&w->typing, (Rectangle){ control, y, 100.0f, height }, 1, 1000000, &s->visits);
     moku_ui_text("when it stops thinking about a position", control + 112.0f, y + 6.0f, width - 232.0f, MOKU_SMALL, MOKU_MUTED);
 
-    y += row + 8.0f;
+    y += step + 8.0f;
     moku_ui_title("New games", x, y, width, MOKU_BODY, MOKU_TEXT);
     y += 24.0f;
     moku_ui_text("Board", x, y + 6.0f, width, MOKU_BODY, MOKU_MUTED);
     int size = (s->size == 9) ? 2 : (s->size == 13) ? 1 : 0;
     moku_ui_choice((Rectangle){ control, y, 240.0f, height }, "19 x 19;13 x 13;9 x 9", &size);
     s->size = sizes[size];
-    y += row;
+    y += step;
     draw_rules(x, y, &s->rules);
-    y += row;
+    y += step;
     draw_komi(x, y, &s->komi);
 
-    y += row + 8.0f;
+    y += step + 8.0f;
+    moku_ui_title("Puzzles", x, y, width, MOKU_BODY, MOKU_TEXT);
+    y += 24.0f;
+    draw_puzzles(w, x, y, width, step, &s->study);
+
+    y += 2.0f * step + 8.0f;
     moku_ui_title("Moves", x, y, width, MOKU_BODY, MOKU_TEXT);
     y += 24.0f;
     moku_ui_check(x, y + 5.0f, "Animations", &s->animate);
     moku_ui_check(control, y + 5.0f, "Stone sound", &s->sound);
     if (moku_ui_button((Rectangle){ r.x + r.width - pad - 80.0f, y, 80.0f, height }, "Done", true) || IsKeyPressed(KEY_ESCAPE)) {
         w->open = false;
-        w->typing = false;
+        w->typing.box = 0;
+        w->asking = false;
     }
-    if (!w->typing) s->visits = (w->visits < 1) ? 1 : (w->visits > 1000000) ? 1000000 : w->visits;
 }
 
 static const char* const info_ids[MOKU_INFO_FIELDS] = { "PB", "BR", "PW", "WR", "RE" };

@@ -7,6 +7,7 @@
 
 #include "files.h"
 #include "settings.h"
+#include "ui.h"
 
 #define MOKU_MENU_HEIGHT 40
 
@@ -23,8 +24,9 @@ typedef enum moku_menu_item {
 // start with { 0 }
 typedef struct moku_settings_window {
     bool open;
-    bool typing;       // whether keys go to the visits
-    int visits;        // as typed so far; the settings get it when typing is done
+    moku_typing typing;
+    bool asking;       // whether to really forget all progress
+    bool reset;        // set when that was answered with yes
     moku_dialog dialog;
     char* choosing;    // the path in the settings that the dialog is for, or NULL
     bool human;    // whether the network for playing at a rank was found; set this before drawing

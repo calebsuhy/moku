@@ -200,6 +200,21 @@ int moku_ui_steps(Rectangle r, const char* less, const char* text, const char* m
     return (int)up - (int)down;
 }
 
+void moku_ui_number(moku_typing* t, Rectangle r, int i, int max, int* value) {
+    int shown = (t->box == i) ? t->number : *value;
+    bool clicked = GuiValueBox(r, NULL, &shown, 0, max, t->box == i);
+    if (t->box == i) {
+        t->number = shown;
+        if (clicked || IsKeyPressed(KEY_ESCAPE)) {
+            *value = (shown < 1) ? 1 : (shown > max) ? max : shown;
+            t->box = 0;
+        }
+    }
+    else if (clicked && t->box == 0) {
+        *t = (moku_typing){ i, *value };
+    }
+}
+
 Rectangle moku_ui_scroll(Rectangle r, Rectangle content, Vector2* scroll) {
     GuiSetStyle(BUTTON, BASE_COLOR_NORMAL, 0); // which raygui draws behind the handle too
     Rectangle view;

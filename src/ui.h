@@ -75,6 +75,15 @@ bool moku_ui_button(Rectangle r, const char* text, bool main);
 // text between two small buttons, for stepping through values; returns -1 or 1 when one was clicked
 int moku_ui_steps(Rectangle r, const char* less, const char* text, const char* more);
 
+// where numbers are typed; start with { 0 }
+typedef struct moku_typing {
+    int box;    // the one that keys go to, or 0
+    int number; // as typed so far
+} moku_typing;
+
+// box number i, for a number from 1 to max; value changes when typing is done
+void moku_ui_number(moku_typing* t, Rectangle r, int i, int max, int* value);
+
 // a view of content that is larger than r, with thin scroll bars; content goes in the view that comes back
 Rectangle moku_ui_scroll(Rectangle r, Rectangle content, Vector2* scroll);
 

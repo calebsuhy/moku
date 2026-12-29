@@ -26,7 +26,7 @@ typedef struct moku_books {
     char* text;      // of its file
     size_t* starts;  // where each puzzle begins in it
 
-    char message[MOKU_NAME_MAX + 64]; // about the last one that was added
+    char message[MOKU_NAME_MAX + 64]; // about the last thing that was done
 } moku_books;
 
 // finds the sets next to the settings file at path, which may be "" when there is none; call again after a change
@@ -34,6 +34,9 @@ void moku_books_find(moku_books* b, const char* settings);
 
 // copies the file at path, or all files in the folder there as one set; false when it can't, which message explains
 bool moku_books_add(moku_books* b, const char* path);
+
+// deletes the file of set i and takes it out of the list; false when it can't be deleted
+bool moku_books_remove(moku_books* b, int i);
 
 // makes set i the open one, closing the other; false when it can't be read
 bool moku_books_open(moku_books* b, int i);

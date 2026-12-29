@@ -88,13 +88,17 @@ A review is saved in the game's file, with everything KataGo found, so it is all
 
 ## Puzzles
 
-The Puzzles tab has your sets of puzzles. Add one with "Add set", or drop a game file there, or a folder of them, which becomes one set. Sets are ordinary SGF files with a game for each puzzle. moku keeps its own copies in the `puzzles` folder next to its settings, and deleting a file there removes that set.
+The Puzzles tab has your sets of puzzles. Add one with "Add set", or drop a game file there, or a folder of them, which becomes one set. Sets are ordinary SGF files with a game for each puzzle. moku keeps its own copies in the `puzzles` folder next to its settings.
 
 Play the whole line: moku answers from the file until the puzzle is solved. After a wrong move, it plays the reply that punishes it, if the file has one. "Try again" takes back only that move, and "Show the solution" plays the right line from there. Your game stays as it is in the meantime, and is back when you switch to another tab.
 
 moku finds the solution by the marks that most files use, which are "Correct" or "RIGHT" in a comment, or the `TE` property. When a puzzle has none, its first line counts as the solution, and moku says so.
 
-Each set shows how many of its puzzles you have solved, and opens where you left off. "Practice" gives you 10 puzzles: first the ones you missed that are due again, then new ones from the sets you have started. It hides which set a puzzle is from, and turns or mirrors the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right. moku keeps this in `progress.txt` next to its settings.
+Each set shows how many of its puzzles you have solved, and opens where you left off. Move the mouse over a set to clear your progress in it, or to remove it. Removing deletes moku's copy, but keeps your progress in case you add the set again.
+
+"Practice" gives you puzzles from the sets with a tick, which are the ones you have started unless you choose otherwise: first the ones you missed that are due again, then new ones. You can choose how many, and only one of the two kinds. "All due" gives you every missed puzzle that is due and no new ones. It hides which set a puzzle is from, and turns or mirrors the board at random, so you have to read instead of remember. Only the first try counts. A missed puzzle comes back after 1 day, and then after 3, 7, 14, and 30 days, as long as you get it right.
+
+The settings have those days, the speed of replies and solutions, and a button that clears all progress. moku keeps your progress in `progress.txt` next to its settings.
 
 [Go Game Guru's weekly problems](https://github.com/gogameguru/go-problems) are a good set to start with: 420 problems in three levels. Download them, and drop the `easy`, `intermediate`, and `hard` folders on the tab.
 

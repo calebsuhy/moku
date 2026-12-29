@@ -505,16 +505,18 @@ static void add_set(app* m, const char* path) {
 // finds the sets when their tab is opened, takes a chosen file, and moves the puzzle along
 static void update_puzzles(app* m) {
     moku_shelf* s = &m->panel.shelf;
-    if (m->panel.tab == MOKU_TAB_PUZZLES && !m->looked) {
+    if ((m->panel.tab == MOKU_TAB_PUZZLES || m->window.reset) && !m->looked) {
         moku_shelf_find(s, m->remember ? m->settings_path : "");
         m->looked = true;
     }
+    if (m->window.reset) moku_shelf_reset(s);
+    m->window.reset = false;
     moku_dialog_poll(&m->adding);
     if (m->adding.state == MOKU_DIALOG_CHOSEN) add_set(m, m->adding.path);
     if (m->adding.state == MOKU_DIALOG_FAILED) snprintf(s->books.message, sizeof(s->books.message), "Install zenity or kdialog to choose files, or drop one here");
     if (m->adding.state != MOKU_DIALOG_OPEN) m->adding.state = MOKU_DIALOG_CLOSED;
     if (on_board(m) != NULL && moku_puzzle_update(&s->puzzle, GetTime())) m->lands = GetTime() + (m->settings.animate ? MOKU_DROP : 0.0);
-    moku_shelf_update(s);
+    moku_shelf_update(s, &m->settings.study);
 }
 
 // does what was asked for; after drawing, since a dialog on a mac doesn't return until it is closed
@@ -632,7 +634,7 @@ int main(int argc, char** argv) {
         m.blocked = m.window.open || m.info.open || moku_files_busy(&m.files);
         m.item = MOKU_MENU_NONE;
         if (!m.blocked && moku_ui_command_held()) read_shortcuts(&m);
-        else if (!m.blocked && !m.panel.typing && m.panel.report.typing == 0) read_keys(&m); // unless something is being typed
+        else if (!m.blocked && !m.panel.typing && m.panel.report.typing.box == 0) read_keys(&m); // unless something is being typed
 
         analyze(&m);
         update_puzzles(&m);

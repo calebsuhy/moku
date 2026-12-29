@@ -67,6 +67,15 @@ static int test_add(void) {
         moku_puzzle_close(&p);
     }
 
+    // removing one, even when its file is gone, leaves the others and the file it came from
+    put("config/puzzles/last.SGF", "(;SZ[7];B[aa])");
+    moku_books_find(&b, settings);
+    mu_check(b.n == 3 && moku_books_open(&b, 1) && moku_books_remove(&b, 1) && b.n == 2 && b.open == -1);
+    mu_check(strcmp(b.list[0].name, "easy") == 0 && strcmp(b.list[1].name, "Two eyes") == 0 && moku_books_open(&b, 1));
+    mu_check(remove(path("config/puzzles/easy.sgf")) == 0 && moku_books_remove(&b, 0) && b.n == 1);
+    moku_books_find(&b, settings);
+    mu_check(b.n == 1 && strcmp(b.list[0].name, "Two eyes") == 0 && moku_books_add(&b, path("from/easy")));
+
     // nothing to add
     put("from/empty.sgf", "no games");
     mu_check(!moku_books_add(&b, path("from/empty.sgf")) && !moku_books_add(&b, path("missing.sgf")) && !moku_books_add(&b, ""));

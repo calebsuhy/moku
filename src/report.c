@@ -15,23 +15,6 @@ static const float move_width = 6.0f;  // in the graph
 static const float gutter = 34.0f; // for the numbers next to the graph
 static const Color lead_color = { 122, 122, 130, 255 };
 
-// a box for a number; which tells the boxes apart, and value changes when typing is done
-static void draw_number(moku_report* p, Rectangle r, int which, int max, int* value) {
-    int shown = (p->typing == which) ? p->typed : *value;
-    bool clicked = GuiValueBox(r, NULL, &shown, 0, max, p->typing == which);
-    if (p->typing == which) {
-        p->typed = shown;
-        if (clicked || IsKeyPressed(KEY_ESCAPE)) {
-            *value = (shown < 1) ? 1 : (shown > max) ? max : shown;
-            p->typing = 0;
-        }
-    }
-    else if (clicked && p->typing == 0) {
-        p->typing = which;
-        p->typed = *value;
-    }
-}
-
 static int move_number(const moku_node* node) {
     int number = 0;
     for (; node != NULL; node = node->parent) number += node->color != MOKU_EMPTY;
@@ -125,7 +108,7 @@ static void draw_controls(moku_report* p, Rectangle r, moku_review* review, moku
     int before = chosen;
     moku_ui_choice((Rectangle){ x, y, width - 70.0f, 28.0f }, "Quick;Normal;Deep;Very deep", &chosen);
     if (chosen != before && chosen >= 0) o->visits = depths[chosen];
-    draw_number(p, (Rectangle){ x + width - 62.0f, y, 62.0f, 28.0f }, 1, 1000000, &o->visits);
+    moku_ui_number(&p->typing, (Rectangle){ x + width - 62.0f, y, 62.0f, 28.0f }, 1, 1000000, &o->visits);
 
     // what the second step adds is worth knowing before it is turned on
     moku_review_options with = { o->visits, o->mistakes, true, o->taken };
@@ -301,7 +284,7 @@ static void draw_mistakes(moku_report* p, Rectangle r, Vector2 mouse, moku_tree*
     float x = r.x + pad;
     float width = r.width - 2.0f * pad;
     moku_ui_title("Biggest mistakes", x, r.y + 16.0f, width, MOKU_BODY, MOKU_TEXT);
-    draw_number(p, (Rectangle){ x + 122.0f, r.y + 10.0f, 36.0f, 26.0f }, 2, MOKU_MISTAKES_MAX, &o->mistakes);
+    moku_ui_number(&p->typing, (Rectangle){ x + 122.0f, r.y + 10.0f, 36.0f, 26.0f }, 2, MOKU_MISTAKES_MAX, &o->mistakes);
     moku_ui_choice((Rectangle){ x + width - 160.0f, r.y + 10.0f, 160.0f, 26.0f }, "Both;Black;White", &p->player);
     for (int i = 0; i < 4; i++) moku_ui_text(titles[i], x + columns[i], r.y + 46.0f, width, MOKU_SMALL, MOKU_MUTED);
 
@@ -353,7 +336,7 @@ void moku_report_draw(moku_report* p, Rectangle area, Vector2 mouse, moku_tree* 
     float height = (r->n_all > r->n_line) ? 154.0f : 128.0f; // with a choice about moves that were taken back
     Rectangle top = { area.x, area.y, area.width, height };
     variation v = find_variation(r, t);
-    if (v.moves > 0 && p->typing == 1) p->typing = 0; // its box is gone
+    if (v.moves > 0 && p->typing.box == 1) p->typing.box = 0; // its box is gone
     if (v.moves > 0) draw_exploring(p, top, t, r, o, &v);
     else draw_controls(p, top, r, o);
     if (v.moves > 0) v = find_variation(r, t); // which one of its buttons may have changed

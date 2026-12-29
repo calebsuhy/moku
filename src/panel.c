@@ -573,7 +573,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
     float tabs = 34.0f + gap;
     Rectangle under = { x, y + tabs, width, middle };
     p->hovered = -1;
-    if (p->tab != MOKU_TAB_REVIEW || p->score != NULL) p->report.typing = 0;
+    if (p->tab != MOKU_TAB_REVIEW || p->score != NULL) p->report.typing.box = 0;
     if (p->score != NULL) {
         draw_score(p, (Rectangle){ x, y, width, tabs + middle }, t);
     }
@@ -585,7 +585,7 @@ void moku_panel_draw(moku_panel* p, Rectangle area, moku_tree* t, const moku_ana
             moku_panel_commit(p, t);
             Rectangle rest = { x, y + tabs, width, area.y + area.height - gap - y - tabs };
             if (p->tab == MOKU_TAB_REVIEW) moku_report_draw(&p->report, rest, p->mouse, t, p->review, &s->review);
-            else moku_shelf_draw(&p->shelf, rest, p->mouse);
+            else moku_shelf_draw(&p->shelf, rest, p->mouse, &s->study);
             return;
         }
         if (p->tab == MOKU_TAB_EDIT) draw_tools(p, under, t);

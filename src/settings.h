@@ -7,6 +7,7 @@
 #include "dialog.h"
 #include "play.h"
 #include "review.h"
+#include "study.h"
 #include "tree.h"
 
 // what to draw on the board
@@ -33,6 +34,7 @@ typedef struct moku_settings {
     moku_view view;
     moku_review_options review;
     moku_play_options play;
+    moku_study_options study;
     bool animate;     // whether stones, passes, and the win rate move on screen
     bool sound;       // of a stone when a move is played
     int speed;        // positions katago looked at in a minute, as it was last measured, or 0

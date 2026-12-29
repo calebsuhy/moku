@@ -11,8 +11,10 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define FILE_LIMIT (64L << 20)
+#define PATH_SIZE (MOKU_PATH_MAX + MOKU_NAME_MAX + 8)
 
 // compares names so that 2 comes before 10
 static int compare(const char* a, const char* b) {
@@ -69,17 +71,18 @@ static int list_files(const char* folder, moku_book** list) {
     return n;
 }
 
+// where the file called name is in folder; its ending may be in capitals
+static void find_file(char out[PATH_SIZE], const char* folder, const char* name) {
+    snprintf(out, PATH_SIZE, "%s/%s.sgf", folder, name);
+    if (access(out, F_OK) != 0) snprintf(out, PATH_SIZE, "%s/%s.SGF", folder, name);
+}
+
 // the contents of a file in folder, or NULL
 static char* read_file(const char* folder, const char* name) {
-    char path[MOKU_PATH_MAX + MOKU_NAME_MAX + 8];
-    snprintf(path, sizeof(path), "%s/%s.sgf", folder, name);
-    char* text = moku_io_read(path, FILE_LIMIT);
-    if (text == NULL) { // the ending may be in capitals
-        snprintf(path, sizeof(path), "%s/%s.SGF", folder, name);
-        text = moku_io_read(path, FILE_LIMIT);
-    }
+    char path[PATH_SIZE];
+    find_file(path, folder, name);
 
-    return text;
+    return moku_io_read(path, FILE_LIMIT);
 }
 
 static void close_book(moku_books* b) {
@@ -214,7 +217,7 @@ bool moku_books_add(moku_books* b, const char* path) {
         free(all.text);
         return false;
     }
-    char to[MOKU_PATH_MAX + MOKU_NAME_MAX + 8];
+    char to[PATH_SIZE];
     snprintf(to, sizeof(to), "%s/%s.sgf", b->folder, name);
     if (ok) moku_io_make_folders(to);
     ok = ok && moku_io_replace(to, write_text, &all);
@@ -222,6 +225,22 @@ bool moku_books_add(moku_books* b, const char* path) {
     snprintf(b->message, sizeof(b->message), ok ? "Added %s" : "Can't add %s", name);
 
     return ok;
+}
+
+bool moku_books_remove(moku_books* b, int i) {
+    char path[PATH_SIZE];
+    find_file(path, b->folder, b->list[i].name);
+    if (remove(path) != 0 && access(path, F_OK) == 0) {
+        snprintf(b->message, sizeof(b->message), "Can't remove %s", b->list[i].name);
+        return false;
+    }
+    snprintf(b->message, sizeof(b->message), "Removed %s", b->list[i].name);
+    close_book(b);
+    free(b->list[i].keys);
+    b->n--;
+    memmove(&b->list[i], &b->list[i + 1], (size_t)(b->n - i) * sizeof(b->list[0]));
+
+    return true;
 }
 
 bool moku_books_open(moku_books* b, int i) {

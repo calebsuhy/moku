@@ -7,6 +7,7 @@
 
 #include "review.h"
 #include "tree.h"
+#include "ui.h"
 
 // start with { 0 }
 typedef struct moku_report {
@@ -16,8 +17,7 @@ typedef struct moku_report {
     double speed;     // positions katago looks at in a second, or 0
 
     bool start;       // set when the button that starts the review is clicked
-    int typing;       // the box that keys go to: 1 for the visits, 2 for the number of mistakes, or 0
-    int typed;        // what is in it so far
+    moku_typing typing; // box 1 is for the visits, and 2 for the number of mistakes
     int player;       // whose mistakes to show, or MOKU_EMPTY for both
     Vector2 scroll;
     bool whole;       // whether the graph shrinks to show the whole game

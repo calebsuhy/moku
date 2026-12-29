@@ -58,7 +58,7 @@ static moku_node* next_move(const moku_puzzle* p) {
 }
 
 bool moku_puzzle_open(moku_puzzle* p, const char* text) {
-    *p = (moku_puzzle){ 0 };
+    *p = (moku_puzzle){ .pace = 1.0 };
     moku_sgf_error error;
     if (!moku_sgf_parse(&p->tree, text, &error)) {
         return false;
@@ -157,7 +157,7 @@ bool moku_puzzle_play(moku_puzzle* p, int point, double now) {
     else if (ends(p, node)) {
         p->state = MOKU_PUZZLE_SOLVED;
     }
-    if (p->state != MOKU_PUZZLE_SOLVED && node->first_child != NULL) p->next = now + ANSWER;
+    if (p->state != MOKU_PUZZLE_SOLVED && node->first_child != NULL) p->next = now + ANSWER * p->pace;
 
     return true;
 }
@@ -172,7 +172,7 @@ void moku_puzzle_show(moku_puzzle* p, double now) {
     if (p->state == MOKU_PUZZLE_ASKING) p->missed = true;
     else moku_puzzle_retry(p);
     p->state = MOKU_PUZZLE_SHOWING;
-    p->next = now + STEP;
+    p->next = now + STEP * p->pace;
 }
 
 bool moku_puzzle_update(moku_puzzle* p, double now) {
@@ -188,7 +188,7 @@ bool moku_puzzle_update(moku_puzzle* p, double now) {
     bool over = ends(p, node) || node->first_child == NULL;
     if (p->state == MOKU_PUZZLE_ASKING && over) p->state = MOKU_PUZZLE_SOLVED;
     if (p->state == MOKU_PUZZLE_SHOWING && over) p->state = MOKU_PUZZLE_SHOWN;
-    if (p->state == MOKU_PUZZLE_SHOWING) p->next = now + STEP;
+    if (p->state == MOKU_PUZZLE_SHOWING) p->next = now + STEP * p->pace;
 
     return true;
 }

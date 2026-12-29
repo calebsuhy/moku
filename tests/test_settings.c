@@ -35,6 +35,8 @@ static bool is_default(void) {
     return s.human[0] == '\0' && s.play.color == MOKU_BLACK && s.play.rank == 8 && s.play.handicap == 0 && s.play.teach && s.play.limit == 3
         && s.review.visits == 100 && s.review.mistakes == 5 && s.review.check && s.review.taken && s.speed == 0 && s.visits == 1000 && s.size == 19 && s.rules == 0 && s.komi == 6.5 && s.katago[0] == '\0' && s.model[0] == '\0'
         && s.config[0] == '\0' && s.view.suggestions && s.view.lines && !s.view.territory && s.view.coordinates
+        && s.study.puzzles == 10 && s.study.kind == MOKU_KIND_BOTH && s.study.turn && s.study.again && s.study.speed == 1
+        && s.study.waits[0] == 1 && s.study.waits[1] == 3 && s.study.waits[2] == 7 && s.study.waits[3] == 14 && s.study.waits[4] == 30
         && s.animate && s.sound;
 }
 
@@ -52,6 +54,7 @@ static int test_save_and_load(void) {
     s.speed = 9000;
     strcpy(s.human, "/h/d.bin.gz");
     s.play = (moku_play_options){ .color = MOKU_EMPTY, .rank = MOKU_FULL_STRENGTH, .handicap = 9, .limit = 50 };
+    s.study = (moku_study_options){ .puzzles = 0, .kind = MOKU_KIND_NEW, .waits = { 365, 2, 1, 4, 5 }, .speed = 2 };
     s.visits = 1000000;
     s.size = 9;
     s.rules = 5;
@@ -73,6 +76,8 @@ static int test_save_and_load(void) {
     mu_check(strcmp(s.human, "/h/d.bin.gz") == 0 && s.play.color == MOKU_EMPTY && s.play.rank == MOKU_FULL_STRENGTH);
     mu_check(s.play.handicap == 9 && !s.play.teach && s.play.limit == 50);
     mu_check(!s.view.suggestions && !s.view.lines && s.view.territory && !s.view.coordinates && !s.animate && !s.sound);
+    mu_check(s.study.puzzles == 0 && s.study.kind == MOKU_KIND_NEW && !s.study.turn && !s.study.again && s.study.speed == 2);
+    mu_check(memcmp(s.study.waits, before.study.waits, sizeof s.study.waits) == 0);
     mu_check(moku_settings_save(&s, FILE_PATH)); // over the old file
     mu_end();
 }
@@ -87,7 +92,8 @@ static int test_damaged(void) {
     // one bad value only loses that value
     const char* ignored[] = {
         "{}", "{\"visits\":0}", "{\"review_visits\":0}", "{\"review_mistakes\":51}", "{\"review_mistakes\":0}", "{\"speed\":-1}", "{\"play_rank\":30}", "{\"play_color\":3}", "{\"play_handicap\":1}", "{\"play_handicap\":10}", "{\"play_limit\":0}", "{\"play_teach\":\"no\"}", "{\"review_check\":1}", "{\"visits\":1e99}", "{\"visits\":1.5}", "{\"visits\":\"5\"}", "{\"size\":10}", "{\"size\":-9}",
-        "{\"rules\":\"chinese\"}", "{\"rules\":3}", "{\"komi\":6.3}", "{\"komi\":1000}", "{\"lines\":0}", "{\"katago\":7}", "{\"new\":1}"
+        "{\"rules\":\"chinese\"}", "{\"rules\":3}", "{\"komi\":6.3}", "{\"komi\":1000}", "{\"lines\":0}", "{\"katago\":7}", "{\"new\":1}",
+        "{\"practice_puzzles\":-1}", "{\"practice_kind\":3}", "{\"puzzle_speed\":3}", "{\"puzzle_waits\":7}", "{\"puzzle_waits\":[0,366,\"7\",null]}", "{\"puzzle_waits\":[]}"
     };
     for (size_t i = 0; i < sizeof ignored / sizeof ignored[0]; i++) {
         mu_check(loaded(ignored[i]) && is_default());
